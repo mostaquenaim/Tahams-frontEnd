@@ -17,14 +17,17 @@ const useCart = () => {
         }
     }, []);
 
+    // Same order as add-to-cart, buy-now and confirm-order. If this differs,
+    // the cart page and checkout read different carts and checkout bounces
+    // back here with "nothing to buy".
+    const cartEmail = user?.email || backendEmail || guestUser?.email;
+
     const fetchCartData = async () => {
-        const currentUser = user || guestUser;
-        if (!currentUser || !currentUser.email) {
-            return []; // Return an empty array if no user or email is found
+        if (!cartEmail) {
+            return [];
         }
 
-        // Fetch cart data for the current user
-        const res = await axiosPublic.get(`/admin/get-all-carts?email=${currentUser.email || backendEmail}`);
+        const res = await axiosPublic.get(`/admin/get-all-carts?email=${encodeURIComponent(cartEmail)}`);
         // console.log(res.data);
         const result = res.data.filter((item) => !item.isBought);
         // console.log(result);
@@ -32,9 +35,9 @@ const useCart = () => {
     };
 
     const { isPending: isLoading ,refetch, data: cart = [] } = useQuery({
-        queryKey: ['cart', user?.email || backendEmail || guestUser?.email], // Include user or guest email in the query key
+        queryKey: ['cart', cartEmail],
         queryFn: fetchCartData,
-        enabled: !loading && (!!user || !!guestUser), // Enable only if user or guestUser is available
+        enabled: !loading && !!cartEmail,
     });
 
     return [isLoading, cart, refetch];

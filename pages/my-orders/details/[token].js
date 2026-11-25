@@ -301,7 +301,8 @@ const OrderDetails = () => {
                       <MdPayment className="mr-2" /> Payment Method:
                     </span>
                     <span className="font-medium text-gray-800">
-                      {orderDetails[0].history.paymentMethod.name}
+                      {/* Older orders can have no payment method saved. */}
+                      {orderDetails[0].history.paymentMethod?.name || 'N/A'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">

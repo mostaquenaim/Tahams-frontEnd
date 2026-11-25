@@ -54,7 +54,7 @@ const ShowOrderComp = ({ group, idx }) => {
             {history?.paymentMethod?.name && (
               <span className="flex items-center gap-1">
                 <FiCreditCard className="h-3 w-3" />
-                {history.paymentMethod.name}
+                {history.paymentMethod?.name || 'N/A'}
               </span>
             )}
           </p>
