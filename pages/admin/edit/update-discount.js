@@ -1,105 +1,85 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { FiTag } from 'react-icons/fi';
-import useAxiosSecure from '../../../Hooks/useAxiosSecure';
 import useLoadSubSubCategories from '../../../Hooks/useLoadSubSubCategories';
+import useMultiSelect from '../../../Hooks/useMultiSelect';
+import { useBulkDiscount } from '../../../Hooks/useBulkDiscount';
 import {
   AdminPage,
   Alert,
-  Badge,
   Button,
-  Checkbox,
-  EmptyState,
   Field,
   FormActions,
   Input,
   PageHeader,
-  SearchInput,
-  cx,
   getErrorMessage,
 } from '../../../components/Admin';
+import ProductTypePicker from '../../../components/Admin/ProductTypePicker';
+import BulkDiscountConfirmModal from '../../../components/Admin/BulkDiscountConfirmModal';
+import {
+  MAX_DISCOUNT,
+  MIN_DISCOUNT,
+  hasErrors,
+  parseDiscount,
+  validateBulkDiscount,
+} from '../../../utils/discount';
 
-const pathOf = (item) =>
-  [item.category?.name, item.category?.category?.name]
-    .filter(Boolean)
-    .join(' · ');
-
+// Set one discount on every product in the chosen product types. Rules live
+// in utils/discount, the API in Hooks/useBulkDiscount, the list in
+// ProductTypePicker; this page only wires them together.
 const UpdateDiscount = () => {
-  const axiosSecure = useAxiosSecure();
   const [productTypes, , isPending] = useLoadSubSubCategories();
+  const selection = useMultiSelect();
+  const bulkDiscount = useBulkDiscount();
 
   const [discount, setDiscount] = useState('');
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [errors, setErrors] = useState({});
-  const [formError, setFormError] = useState('');
-  const [saving, setSaving] = useState(false);
+  // Errors show after the first submit and then follow the inputs live.
+  const [submitted, setSubmitted] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  // What the admin is confirming, frozen at submit: the modal and the request
+  // use this, so resetting the form can't change them (e.g. during the
+  // modal's closing animation).
+  const [request, setRequest] = useState({
+    categoryIds: [],
+    discountPercentage: 0,
+  });
 
-  const filtered = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    if (!term) return productTypes;
-    return productTypes.filter((item) =>
-      `${item.name} ${pathOf(item)}`.toLowerCase().includes(term),
-    );
-  }, [productTypes, searchTerm]);
+  const errors = submitted
+    ? validateBulkDiscount({ discount, selectedIds: selection.selectedIds })
+    : {};
 
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const allFilteredSelected =
-    filtered.length > 0 && filtered.every((item) => selectedSet.has(item.id));
-
-  const toggleOne = (id) => {
-    setErrors((prev) => ({ ...prev, categories: undefined }));
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id],
-    );
-  };
-
-  const toggleAllFiltered = () => {
-    setErrors((prev) => ({ ...prev, categories: undefined }));
-    const filteredIds = filtered.map((item) => item.id);
-    setSelectedIds((prev) =>
-      allFilteredSelected
-        ? prev.filter((id) => !filteredIds.includes(id))
-        : [...new Set([...prev, ...filteredIds])],
-    );
-  };
-
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
-    setFormError('');
+    setSubmitted(true);
+    bulkDiscount.reset();
+    const next = validateBulkDiscount({
+      discount,
+      selectedIds: selection.selectedIds,
+    });
+    if (hasErrors(next)) return;
+    setRequest({
+      categoryIds: selection.selectedIds,
+      discountPercentage: parseDiscount(discount),
+    });
+    setConfirming(true);
+  };
 
-    const next = {};
-    const percentage = Number(discount);
-    if (discount === '' || Number.isNaN(percentage)) {
-      next.discount = 'Enter a discount percentage.';
-    } else if (percentage < 0 || percentage > 100) {
-      next.discount = 'Discount must be between 0 and 100.';
-    }
-    if (selectedIds.length === 0) {
-      next.categories = 'Select at least one product type.';
-    }
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
-
-    setSaving(true);
-    try {
-      await axiosSecure.put('/admin/update-discount', {
-        categoryIds: selectedIds,
-        discountPercentage: percentage,
-      });
-      toast.success(
-        `Discount set to ${percentage}% for ${selectedIds.length} product type${
-          selectedIds.length === 1 ? '' : 's'
-        }`,
-      );
-      setDiscount('');
-      setSelectedIds([]);
-    } catch (err) {
-      console.error(err);
-      setFormError(getErrorMessage(err, 'Could not update the discount.'));
-    } finally {
-      setSaving(false);
-    }
+  const handleConfirm = () => {
+    bulkDiscount.mutate(request, {
+      onSuccess: (result) => {
+        setConfirming(false);
+        if (result.updatedCount > 0) {
+          toast.success(result.message);
+          setDiscount('');
+          selection.clear();
+          setSubmitted(false);
+        } else {
+          // Kept as-is so the admin can adjust the selection.
+          toast(result.message, { icon: '⚠️' });
+        }
+      },
+      // the error shows in the form's alert
+      onError: () => setConfirming(false),
+    });
   };
 
   return (
@@ -119,21 +99,19 @@ const UpdateDiscount = () => {
             label="Discount percentage"
             htmlFor="discount"
             required
-            hint="Replaces the current discount on every product in the selected types. Use 0 to remove discounts."
+            hint={`A whole number from ${MIN_DISCOUNT} to ${MAX_DISCOUNT}. Replaces the current discount on every product in the selected types; 0 removes discounts.`}
             error={errors.discount}
           >
             <div className="relative w-40">
               <Input
                 id="discount"
                 type="number"
-                min={0}
-                max={100}
-                step="any"
+                inputMode="numeric"
+                min={MIN_DISCOUNT}
+                max={MAX_DISCOUNT}
+                step={1}
                 value={discount}
-                onChange={(e) => {
-                  setDiscount(e.target.value);
-                  setErrors((prev) => ({ ...prev, discount: undefined }));
-                }}
+                onChange={(e) => setDiscount(e.target.value)}
                 placeholder="0"
                 className="w-full pr-8"
               />
@@ -143,88 +121,36 @@ const UpdateDiscount = () => {
             </div>
           </Field>
 
-          <Field
-            label="Product types"
-            required
-            error={errors.categories}
-          >
-            <div
-              className={cx(
-                'rounded-lg border bg-white',
-                errors.categories ? 'border-red-300' : 'border-gray-200',
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 p-3">
-                <SearchInput
-                  value={searchTerm}
-                  onValueChange={setSearchTerm}
-                  placeholder="Search product types..."
-                />
-                <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-gray-700">
-                  <Checkbox
-                    checked={allFilteredSelected}
-                    onChange={toggleAllFiltered}
-                    disabled={filtered.length === 0}
-                  />
-                  {searchTerm ? 'Select results' : 'Select all'}
-                </label>
-                <Badge tone={selectedIds.length ? 'info' : 'neutral'}>
-                  {selectedIds.length} selected
-                </Badge>
-              </div>
-
-              <div className="max-h-80 overflow-y-auto">
-                {isPending ? (
-                  <ul className="divide-y divide-gray-100" aria-busy="true">
-                    {Array.from({ length: 6 }, (_, index) => (
-                      <li key={index} className="px-4 py-3">
-                        <div className="h-3.5 w-48 animate-pulse rounded bg-gray-100" />
-                      </li>
-                    ))}
-                  </ul>
-                ) : filtered.length === 0 ? (
-                  <EmptyState
-                    icon={<FiTag />}
-                    title="No product types found"
-                    description={
-                      searchTerm
-                        ? 'Try a different search.'
-                        : 'Add a product type first.'
-                    }
-                  />
-                ) : (
-                  <ul className="divide-y divide-gray-100">
-                    {filtered.map((item) => (
-                      <li key={item.id}>
-                        <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-gray-50">
-                          <Checkbox
-                            checked={selectedSet.has(item.id)}
-                            onChange={() => toggleOne(item.id)}
-                          />
-                          <span className="font-medium text-gray-900">
-                            {item.name}
-                          </span>
-                          <span className="truncate text-xs text-gray-500">
-                            {pathOf(item)}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
+          <Field label="Product types" required error={errors.categories}>
+            <ProductTypePicker
+              items={productTypes}
+              loading={isPending}
+              selection={selection}
+              error={errors.categories}
+            />
           </Field>
 
-          <Alert tone="danger">{formError}</Alert>
+          <Alert tone="danger">
+            {bulkDiscount.isError &&
+              getErrorMessage(bulkDiscount.error, 'Could not update the discount.')}
+          </Alert>
         </div>
 
         <FormActions>
-          <Button type="submit" variant="primary" loading={saving}>
-            {saving ? 'Applying...' : 'Apply discount'}
+          <Button type="submit" variant="primary" loading={bulkDiscount.isPending}>
+            {bulkDiscount.isPending ? 'Applying...' : 'Apply discount'}
           </Button>
         </FormActions>
       </form>
+
+      <BulkDiscountConfirmModal
+        open={confirming}
+        discount={request.discountPercentage}
+        categoryIds={request.categoryIds}
+        applying={bulkDiscount.isPending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={handleConfirm}
+      />
     </AdminPage>
   );
 };
