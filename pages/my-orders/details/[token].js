@@ -16,6 +16,14 @@ import {
 import { BsBoxSeam, BsCreditCard } from 'react-icons/bs';
 import { AuthContext } from '../../../Contexts/Auth/AuthProvider';
 import Head from 'next/head';
+import {
+  orderedLineTotal,
+  orderedQty,
+  orderSums,
+  remainingQty,
+  removedQty,
+  removedWord,
+} from '../../../utils/orderLines';
 
 const OrderDetails = () => {
   const [orderDetails, setOrderDetails] = useState([]);
@@ -121,6 +129,18 @@ const OrderDetails = () => {
     router.push(`cancel-or-return/${token}`);
   };
 
+  const history = orderDetails[0]?.history;
+  const sums = orderSums(orderDetails, history);
+  // Cancel before it ships (status 1-3), return once delivered (6); never on
+  // an order already cancelled/returned or with nothing left on it.
+  const statusId = history?.deliveryStatus?.id;
+  const canRequest =
+    !!statusId &&
+    (statusId < 4 || statusId === 6) &&
+    !history?.cancelDate &&
+    !history?.returnDate &&
+    orderDetails.some((line) => remainingQty(line) > 0);
+
   const getStatusColor = (statusName) => {
     const statusColors = {
       Delivered: 'bg-green-100 text-green-800 border-green-200',
@@ -176,6 +196,7 @@ const OrderDetails = () => {
               </div>
             )}
           </div>
+          {canRequest && (
           <div className="relative">
             <button
               onClick={toggleOptions}
@@ -183,9 +204,7 @@ const OrderDetails = () => {
             >
               <MdMoreHoriz className="text-2xl" />
             </button>
-            {showOptions &&
-              orderDetails[0].history?.deliveryStatus?.id &&
-              orderDetails.length > 0 && (
+            {showOptions && (
                 <div className="absolute right-0 mt-2 bg-white rounded-lg shadow-xl overflow-hidden z-10 min-w-[200px]">
                   <button
                     onClick={handleCancellation}
@@ -206,6 +225,7 @@ const OrderDetails = () => {
                 </div>
               )}
           </div>
+          )}
         </div>
       </div>
 
@@ -252,9 +272,20 @@ const OrderDetails = () => {
                       </p>
                       <p className="text-gray-600">
                         <span className="font-medium">Price:</span>{' '}
+                        {orderedLineTotal(order) !== (order.totalPrice || 0) && (
+                          <span className="mr-1 text-gray-400 line-through">
+                            {orderedLineTotal(order)}
+                          </span>
+                        )}
                         {order.totalPrice} BDT
                       </p>
                     </div>
+                    {removedQty(order) > 0 && (
+                      <p className="mt-2 inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">
+                        {removedQty(order)} of {orderedQty(order)}{' '}
+                        {removedWord(history)}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -326,30 +357,33 @@ const OrderDetails = () => {
                 <div className="space-y-2 pb-4 border-b border-gray-200">
                   <div className="flex justify-between text-gray-600">
                     <span>Subtotal:</span>
-                    <span>
-                      {orderDetails.reduce(
-                        (acc, current) => acc + current.totalPrice,
-                        0,
-                      )}{' '}
-                      BDT
-                    </span>
+                    <span>{sums.items} BDT</span>
                   </div>
                   <div className="flex justify-between text-gray-600">
                     <span>Delivery Fee:</span>
-                    <span>{orderDetails[0].history.deliveryFee} BDT</span>
+                    <span>
+                      {sums.droppedFee !== null && (
+                        <span className="mr-1 text-gray-400 line-through">
+                          {sums.droppedFee}
+                        </span>
+                      )}
+                      {sums.fee} BDT
+                    </span>
                   </div>
+                  {sums.changed && (
+                    <div className="flex justify-between text-sm text-gray-400">
+                      <span>Originally:</span>
+                      <span className="line-through">
+                        {sums.orderedTotal} BDT
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Total */}
                 <div className="flex justify-between text-lg font-bold text-gray-800 pt-2">
                   <span>Total:</span>
-                  <span className="text-blue-600">
-                    {orderDetails.reduce(
-                      (acc, current) => acc + current.totalPrice,
-                      0,
-                    ) + orderDetails[0].history.deliveryFee}{' '}
-                    BDT
-                  </span>
+                  <span className="text-blue-600">{sums.total} BDT</span>
                 </div>
               </div>
             </div>
