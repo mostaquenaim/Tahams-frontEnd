@@ -193,6 +193,7 @@ export const PAGE_RULES = {
   '/admin/edit/home-sections': all(P.CONTENT_MANAGE),
   '/admin/add/add-new-pop-up': all(P.CONTENT_MANAGE),
   '/admin/edit/update-pop-up': all(P.CONTENT_MANAGE),
+  '/admin/edit/update-pop-up/[id]': all(P.CONTENT_MANAGE),
   '/admin/edit/update-discount': all(P.PRICING_DISCOUNT),
 
   // Catalog
