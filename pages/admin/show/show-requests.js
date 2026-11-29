@@ -127,14 +127,29 @@ const ShowRequests = () => {
       );
 
       if (response.data.isApproved) {
-        toast.success("Request approved successfully!", {
-          duration: 3000,
+        const { amountRemoved, totalUpdated, deliveryFeeDropped } = response.data;
+        const lowered =
+          totalUpdated && amountRemoved > 0
+            ? ` Order total lowered by ৳${Number(amountRemoved).toLocaleString()}${
+                deliveryFeeDropped ? ', delivery fee dropped' : ''
+              }.`
+            : '';
+        toast.success(`Request approved.${lowered}`, {
+          duration: 4000,
           position: 'top-right',
           style: {
             background: '#10B981',
             color: '#fff',
           }
         });
+        if (totalUpdated === false) {
+          // An order line from before this was tracked, already changed by
+          // the old approval code: its total can't be worked out safely.
+          toast(
+            'Items taken off and put back in stock, but this older order\'s total could not be recalculated. Check it by hand.',
+            { duration: 8000, position: 'top-right', icon: '⚠️' },
+          );
+        }
         refetch();
         refreshAdminBadges(queryClient);
       } else {
@@ -148,7 +163,13 @@ const ShowRequests = () => {
       }
     } catch (error) {
       console.error("Error approving request:", error);
-      toast.error("An error occurred. Please try again.", {
+      // e.g. 409 "This order is already cancelled or returned..."
+      const serverMessage = error?.response?.data?.message;
+      toast.error(
+        typeof serverMessage === 'string'
+          ? serverMessage
+          : "An error occurred. Please try again.",
+        {
         position: 'top-right',
         style: {
           background: '#EF4444',
@@ -287,6 +308,11 @@ const ShowRequests = () => {
                     <Badge tone={request.isApproved ? 'success' : 'warning'} dot>
                       {request.isApproved ? 'Approved' : 'Pending'}
                     </Badge>
+                    {request.isApproved && request.amountRemoved > 0 && (
+                      <span className="ml-2 text-xs tabular-nums text-gray-500">
+                        −৳{Number(request.amountRemoved).toLocaleString()}
+                      </span>
+                    )}
                   </Td>
                   <Td>
                     <p className="max-w-xs truncate text-gray-600" title={request.reason}>
@@ -327,7 +353,7 @@ const ShowRequests = () => {
         icon={<FiCheckCircle />}
         tone="success"
         title="Approve this request?"
-        description="The requested items are taken off the order and put back in stock. This can't be undone."
+        description="The requested items are taken off the order, the order total goes down to match, and the items go back in stock. If nothing is left and the order hasn't shipped, the delivery fee is dropped too. This can't be undone."
         footer={
           <>
             <Button onClick={() => setIsModalOpen(false)}>Cancel</Button>

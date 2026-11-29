@@ -3,6 +3,11 @@ import React from 'react';
 import { FiArrowRight, FiCalendar, FiCreditCard } from 'react-icons/fi';
 import { motion } from 'framer-motion';
 import { formatBDT } from '../../utils/pricing';
+import {
+  droppedDeliveryFee,
+  removedQty,
+  removedWord,
+} from '../../utils/orderLines';
 import { imageUrl } from '../Storefront/StorefrontUI';
 
 const MAX_PREVIEW = 4;
@@ -88,7 +93,12 @@ const ShowOrderComp = ({ group, idx }) => {
                   {order.product?.name || 'Unavailable product'}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {[order.size && `Size ${order.size}`, `Qty ${order.Quantity}`]
+                  {[
+                    order.size && `Size ${order.size}`,
+                    `Qty ${order.Quantity}`,
+                    removedQty(order) > 0 &&
+                      `${removedQty(order)} ${removedWord(history)}`,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
@@ -111,7 +121,14 @@ const ShowOrderComp = ({ group, idx }) => {
         <div className="flex justify-between">
           <dt className="text-gray-500">Delivery</dt>
           <dd className="font-medium">
-            {group.deliveryFee === 0 ? (
+            {droppedDeliveryFee(history) !== null ? (
+              <span>
+                <span className="mr-1 text-gray-400 line-through">
+                  {formatBDT(droppedDeliveryFee(history))}
+                </span>
+                {formatBDT(0)}
+              </span>
+            ) : group.deliveryFee === 0 ? (
               <span className="text-green-600">Free</span>
             ) : (
               formatBDT(group.deliveryFee)

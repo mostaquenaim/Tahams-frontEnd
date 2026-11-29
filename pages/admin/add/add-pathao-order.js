@@ -33,13 +33,18 @@ const INITIAL_FORM = {
 
 const PHONE_PATTERN = /^(?:\+?88)?01\d{9}$/;
 
+// Units still on the line: lines fully cancelled/returned have 0 and are
+// left out (`|| 1` used to turn them back into 1). Missing = 1, as before.
+const lineQty = (order) => Number(order.Quantity ?? 1) || 0;
+const openLines = (orders) => orders.filter((order) => lineQty(order) > 0);
+
 const describeItems = (orders) =>
-  orders
+  openLines(orders)
     .map(
       (order) =>
         `${order.ProductName || 'Product'} - Size: ${
           order.size || 'N/A'
-        } - Qty: ${order.Quantity || 1}`,
+        } - Qty: ${lineQty(order)}`,
     )
     .join(', ');
 
@@ -58,10 +63,7 @@ const readPathaoHistory = () => {
 const buildInitialForm = (data) => {
   const history = data.history;
   const orders = data.orders || [];
-  const totalQuantity = orders.reduce(
-    (sum, order) => sum + (order.Quantity || 1),
-    0,
-  );
+  const totalQuantity = orders.reduce((sum, order) => sum + lineQty(order), 0);
   const amount = (Number(data.totalPrice) || 0) + (Number(data.deliveryFee) || 0);
 
   return {

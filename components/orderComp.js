@@ -363,8 +363,9 @@ const OrderComp = ({ orderDetails, admin = false, readOnly = false, onUpdated })
             ?
             {exceptionSteps.some((s) => s.id === selectedStep?.id) && (
               <span className="mt-2 block">
-                Its items go back in stock, and the order can&apos;t change
-                status after this.
+                Its items go back in stock, the item total drops to ৳0 (the
+                delivery fee too if it never shipped), and the order can&apos;t
+                change status after this.
               </span>
             )}
           </>

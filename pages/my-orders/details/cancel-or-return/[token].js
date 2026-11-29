@@ -85,7 +85,14 @@ const CancelOrReturn = () => {
         }
     };
 
-    const handleQuantityChange = (itemId, quantity) => {
+    // Only what is still on the order (approved cancellations/returns
+    // already took units off).
+    const openLines = orderDetails.filter((item) => Number(item.Quantity) > 0);
+
+    const handleQuantityChange = (itemId, wanted) => {
+        const line = openLines.find((item) => item.id === itemId);
+        const max = Number(line?.Quantity) || 0;
+        const quantity = Math.min(Math.max(0, wanted), max);
         setSelectedProducts(prev => {
             const existing = prev.find(p => p.cartId === itemId);
             if (quantity > 0) {
@@ -99,6 +106,10 @@ const CancelOrReturn = () => {
     };
 
     const handleConfirm = async () => {
+        if (!selectedProducts.some((p) => p.quantity > 0)) {
+            toast.error('Please choose at least one item and how many.');
+            return;
+        }
         try {
             const res = await axiosPublic.post('/admin/confirm-return-or-cancellation', {
                 selectedProducts,
@@ -123,8 +134,14 @@ const CancelOrReturn = () => {
                 router.push(`/my-orders/details/${token}`);
             }
         } catch (err) {
-            // Show error toast if request fails
-            toast.error('Something went wrong. Please try again.', {
+            // Show error toast if request fails (the server says why, e.g.
+            // the order was already cancelled).
+            const serverMessage = err?.response?.data?.message;
+            toast.error(
+                typeof serverMessage === 'string'
+                    ? serverMessage
+                    : 'Something went wrong. Please try again.',
+                {
                 position: "top-right",
                 autoClose: 3000,
                 hideProgressBar: false,
@@ -138,8 +155,8 @@ const CancelOrReturn = () => {
     };
 
     const renderOrderDetails = () => (
-        orderDetails.map((item, idx) => (
-            <tr key={idx} className="border-b">
+        openLines.map((item) => (
+            <tr key={item.id} className="border-b">
                 <td className="py-2 px-4">{item.product.name}</td>
                 <td className="py-2 px-4">
                     {item.category.name}, {item.category.category.name}, {item?.category?.category?.category?.name}
@@ -153,6 +170,7 @@ const CancelOrReturn = () => {
                         min="0"
                         onChange={(e) => handleQuantityChange(item.id, parseInt(e.target.value) || 0)}
                     />
+                    <span className="ml-2 text-sm text-gray-500">of {item.Quantity}</span>
                 </td>
             </tr>
         ))
@@ -212,6 +230,26 @@ const CancelOrReturn = () => {
         );
     }
 
+    const history = orderDetails[0]?.history;
+    if (
+        orderDetails.length > 0 &&
+        (history?.cancelDate || history?.returnDate || openLines.length === 0)
+    ) {
+        return (
+            <div className="pt-40 lg:pt-56 flex flex-col items-center justify-center min-h-screen gap-4">
+                <p className="text-gray-700">
+                    Everything on this order has already been cancelled or returned.
+                </p>
+                <button
+                    onClick={() => router.push(`/my-orders/details/${token}`)}
+                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                >
+                    Back to the order
+                </button>
+            </div>
+        );
+    }
+
     return (
         <>
             <Head>
@@ -220,7 +258,7 @@ const CancelOrReturn = () => {
             <div className="pt-20 lg:pt-40 flex items-center justify-center bg-black bg-opacity-50">
                 <div className="bg-white p-8 rounded-lg shadow-lg">
                     <h2 className="text-2xl font-bold mb-4">
-                        Confirm {orderDetails.length > 0 && (orderDetails[0].history.deliveryStatus.id < 4 ? 'Cancellation' : 'Return')}
+                        Confirm {orderDetails.length > 0 && ((history?.deliveryStatus?.id || 1) < 4 ? 'Cancellation' : 'Return')}
                     </h2>
                     <div>
                         <h1 className='font-semibold text-lg'>Select product to return</h1>
