@@ -5,7 +5,7 @@ import { scrollToSection } from '/utils/scrollToSection';
 import ShopByCategory from '/components/ShopByCategory/ShopByCategory';
 import WhyUs from '/components/WhyUs/WhyUs';
 import Payment from '/components/Payment/Payment';
-import Modal from 'react-modal';
+import StorePopUp from '/components/Home/StorePopUp';
 import TagManager from 'react-gtm-module';
 import Head from 'next/head';
 import NewArrival from '/components/Home/NewArrival/NewArrival';
@@ -26,13 +26,8 @@ export const CompanyContext = createContext(null);
 export default function Home({
   initialNewArrivals,
   initialPopularItems,
-  initialActivePop,
   initialHomeSections,
 }) {
-  // const [images, setImages] = useState([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activePop] = useState(initialActivePop);
-
   useEffect(() => {
     getGuestCustomerInfo();
   }, []);
@@ -52,30 +47,6 @@ export default function Home({
   useEffect(() => {
     TagManager.initialize(tagManagerArgs);
   }, []);
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    if (activePop?.title) {
-      localStorage.setItem(activePop.title, 'true');
-    }
-  };
-
-  useEffect(() => {
-    if (!activePop || !activePop.isActive) return;
-
-    const isPopupSeen = localStorage.getItem(activePop.title) == 'true';
-    const now = new Date();
-
-    if (
-      !isPopupSeen &&
-      new Date(activePop.startDate) <= now &&
-      new Date(activePop.endDate) >= now
-    ) {
-      setIsModalOpen(true);
-    } else {
-      setIsModalOpen(false);
-    }
-  }, [activePop]);
 
   const [photos, setPhotos] = useState([
     {
@@ -182,36 +153,8 @@ export default function Home({
             />
           </Head>
 
-          {/* Modal */}
-          <Modal
-            isOpen={isModalOpen}
-            onRequestClose={handleCloseModal}
-            className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-50"
-            overlayClassName="overlay"
-            ariaHideApp={false}
-          >
-            <div className="relative bg-white rounded-lg p-6 text-center max-w-sm mx-auto shadow-lg">
-              <img
-                src={`${process.env.NEXT_PUBLIC_API}/admin/getimage/${activePop?.filename}`}
-                alt="Pop-Up"
-                className="w-full rounded-md"
-              />
-              <div className="mt-6 flex justify-center">
-                <button
-                  onClick={handleCloseModal}
-                  className="bg-black text-white font-semibold py-2 px-6 rounded-lg shadow-lg transition-all duration-300 ease-in-out transform hover:bg-gray-800 hover:scale-105 hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-gray-900"
-                >
-                  Let’s Go
-                </button>
-              </div>
-              <button
-                onClick={handleCloseModal}
-                className="absolute top-3 right-3 text-gray-400 hover:text-black transition-transform duration-300 transform hover:rotate-90 hover:scale-110"
-              >
-                ×
-              </button>
-            </div>
-          </Modal>
+          {/* Live promo pop-up (decided by the server's clock, see component) */}
+          <StorePopUp />
           <ProfessionalSwiper images={bannerImages}></ProfessionalSwiper>
           <div className="relative">
             <section id="new-arrival">
@@ -256,33 +199,31 @@ export default function Home({
 
 // Same HTML for every visitor, so build it once and rebuild it in the
 // background at most every 60s, instead of rendering on every request.
-// Prices, products and the popup on the homepage can be up to ~60s old;
-// cart/checkout always load live prices.
+// Prices and products on the homepage can be up to ~60s old; cart/checkout
+// always load live prices. The pop-up is NOT part of this cached page: it is
+// fetched live in the browser so it starts and ends on time.
 const HOME_REVALIDATE_SECONDS = 60;
 
-function toHomeProps(newArrivals, popularItems, activePop, homeSections) {
+function toHomeProps(newArrivals, popularItems, homeSections) {
   return {
     initialNewArrivals: (newArrivals || [])
       .filter((arrival) => arrival.serial !== 'discontinued')
       .sort((a, b) => Number(a.serial) - Number(b.serial)),
     initialPopularItems: popularItems || [],
-    initialActivePop: activePop || null,
     initialHomeSections: homeSections || [],
   };
 }
 
 export async function getStaticProps() {
   try {
-    const [newArrivals, popularItems, activePop, homeSections] =
-      await Promise.all([
-        apiGet('/admin/view-new-arrivals'),
-        apiGet('/admin/view-popular-items'),
-        apiGet('/admin/view-active-pop-up'),
-        apiGet('/admin/view-home-sections'),
-      ]);
+    const [newArrivals, popularItems, homeSections] = await Promise.all([
+      apiGet('/admin/view-new-arrivals'),
+      apiGet('/admin/view-popular-items'),
+      apiGet('/admin/view-home-sections'),
+    ]);
 
     return {
-      props: toHomeProps(newArrivals, popularItems, activePop, homeSections),
+      props: toHomeProps(newArrivals, popularItems, homeSections),
       revalidate: HOME_REVALIDATE_SECONDS,
     };
   } catch (error) {
