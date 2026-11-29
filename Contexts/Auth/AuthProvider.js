@@ -1,9 +1,27 @@
 import { createContext, useEffect, useState } from "react";
 import { GoogleAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut } from "firebase/auth";
 import PropTypes from "prop-types"; // Import PropTypes
+import axios from "axios";
 import { auth } from '/firebase'
 
 export const AuthContext = createContext(null);
+
+// Fired by useAxiosSecure when the backend answers 401 (expired, revoked,
+// suspended account): the backend session is gone, so backendEmail must go too.
+export const SESSION_ENDED_EVENT = 'tahams:session-ended';
+
+// localStorage.email only means something while its access_token is still
+// there. A forced sign-out used to leave the email behind on its own, which
+// made a logged-out visitor shop under the old account's email.
+const readBackendEmail = () => {
+    if (typeof window === 'undefined') return null;
+    const email = localStorage.getItem('email');
+    if (email && !localStorage.getItem('access_token')) {
+        localStorage.removeItem('email');
+        return null;
+    }
+    return email || null;
+};
 const provider = new GoogleAuthProvider();
 
 const AuthProvider = ({ children }) => {
@@ -15,9 +33,39 @@ const AuthProvider = ({ children }) => {
     // Firebase, so `user` above stays null for them forever. This tracks
     // that there's still a valid backend session, mirroring localStorage.email
     // which login.js's storeSession() writes on every login.
-    const [backendEmail, setBackendEmail] = useState(
-        () => (typeof window !== 'undefined' && localStorage.getItem('email')) || null
-    );
+    const [backendEmail, setBackendEmail] = useState(readBackendEmail);
+
+    useEffect(() => {
+        const onSessionEnded = () => setBackendEmail(null);
+        window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+        return () => window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+    }, []);
+
+    // A token being present doesn't mean it still works: suspension, a
+    // password reset or expiry revoke it on the server while it sits in
+    // localStorage. Ask once per page load. Without this, a visitor whose
+    // session died keeps shopping in the old account's cart. A plain axios
+    // call, not useAxiosSecure, so a storefront visitor isn't sent to /login.
+    useEffect(() => {
+        const token = typeof window !== 'undefined' && localStorage.getItem('access_token');
+        if (!token || !localStorage.getItem('email')) return;
+        let cancelled = false;
+        axios
+            .get(`${process.env.NEXT_PUBLIC_API}/admin/me`, {
+                headers: { Authorization: `Bearer ${token}` },
+            })
+            .catch((error) => {
+                // Only a definite "this session is dead" clears it; a network
+                // hiccup leaves the session alone.
+                if (cancelled || error?.response?.status !== 401) return;
+                localStorage.removeItem('access_token');
+                localStorage.removeItem('email');
+                setBackendEmail(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
 
     // onAuthStateChanged below is what normally flips loading back to

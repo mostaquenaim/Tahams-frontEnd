@@ -21,6 +21,7 @@ import {
 } from '../../../../Hooks/useStaffAdmin';
 import { useAdminAccess } from '../../../../Contexts/AdminAccessContext';
 import { P } from '../../../../utils/adminAccess';
+import { GUEST_EMAIL_RE } from '../../../../utils/cartAuth';
 import {
   AdminPage,
   Alert,
@@ -57,7 +58,6 @@ import {
 
 const PHONE_RE = /^01[356789][0-9]{8}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const GUEST_EMAIL_RE = /^guest\d+@tahamsbd\.com$/i;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
 const LAST_OWNER_MESSAGE =

@@ -146,17 +146,12 @@ const Product = ({ product }) => {
 
   // set custom email
   useEffect(() => {
+    // Same order as useCart and buy-now, so the item lands in the cart that
+    // checkout reads.
     if (!loading) {
-      if (!user) {
-        // console.log('ekhane dhukse');
-        const guestCustomerInfo = getGuestCustomerInfo();
-        setCustomEmail(guestCustomerInfo.email);
-      } else {
-        // console.log('acheee');
-        setCustomEmail(user?.email || backendEmail);
-      }
+      setCustomEmail(user?.email || backendEmail || getGuestCustomerInfo().email);
     }
-  }, [loading, user]);
+  }, [loading, user, backendEmail]);
 
   const checkIfWished = async (productId, customerEmail) => {
     setPending(true);
@@ -574,8 +569,13 @@ const Product = ({ product }) => {
               )}
             </div>
             {vatPercentage > 0 && (
+              // VAT is charged on the full selling price, not the discounted
+              // one (see utils/pricing.js), so "+5%" of the price above would
+              // under-state it. Show the amount itself.
               <p className="mt-1 text-xs text-gray-500">
-                + {vatPercentage}% VAT added at checkout
+                + {formatBDT(Math.ceil((sellingPrice * vatPercentage) / 100))}{' '}
+                VAT ({vatPercentage}% of {formatBDT(sellingPrice)}) added at
+                checkout
               </p>
             )}
 
