@@ -33,6 +33,13 @@ import { useAdminAccess } from '../../../../Contexts/AdminAccessContext';
 import { P } from '../../../../utils/adminAccess';
 import { getOrderStatus } from '../../../../utils/orderStatus';
 import {
+  orderedLineTotal,
+  orderedQty,
+  orderSums,
+  removedQty,
+  removedWord,
+} from '../../../../utils/orderLines';
+import {
   AdminPage,
   Badge,
   Button,
@@ -232,8 +239,9 @@ const ShowOrderDetails = () => {
   const isLoading = loading || isPending;
   const notFound = !isLoading && group.length === 0;
 
-  const subtotal = group.reduce((acc, order) => acc + (order.totalPrice || 0), 0);
-  const deliveryFee = history?.deliveryFee || 0;
+  const sums = orderSums(group, history);
+  const subtotal = sums.items;
+  const deliveryFee = sums.fee;
   const status = getOrderStatus(history);
   const customerName = customer?.name || history?.fullName;
   const paymentProofSrc =
@@ -380,11 +388,25 @@ const ShowOrderDetails = () => {
                                 <Badge>Female size: {order.femaleSize}</Badge>
                               )}
                               <Badge>Qty: {order.Quantity}</Badge>
+                              {removedQty(order) > 0 && (
+                                <Badge tone="warning">
+                                  {removedQty(order)} of {orderedQty(order)}{' '}
+                                  {removedWord(history)}
+                                </Badge>
+                              )}
                             </div>
                           </div>
-                          <p className="shrink-0 font-semibold tabular-nums text-gray-900">
-                            ৳{(order.totalPrice || 0).toLocaleString()}
-                          </p>
+                          <div className="shrink-0 text-right">
+                            {orderedLineTotal(order) !==
+                              (order.totalPrice || 0) && (
+                              <p className="text-xs tabular-nums text-gray-400 line-through">
+                                ৳{orderedLineTotal(order).toLocaleString()}
+                              </p>
+                            )}
+                            <p className="font-semibold tabular-nums text-gray-900">
+                              ৳{(order.totalPrice || 0).toLocaleString()}
+                            </p>
+                          </div>
                         </div>
                       </li>
                     );
@@ -445,7 +467,20 @@ const ShowOrderDetails = () => {
                     <span className="tabular-nums">
                       ৳{deliveryFee.toLocaleString()}
                     </span>
+                    {sums.droppedFee !== null && (
+                      <span className="block text-xs text-gray-500">
+                        Was ৳{sums.droppedFee.toLocaleString()}, dropped:
+                        everything was cancelled before shipping
+                      </span>
+                    )}
                   </DetailItem>
+                  {sums.changed && (
+                    <DetailItem label="Originally">
+                      <span className="tabular-nums text-gray-500 line-through">
+                        ৳{sums.orderedTotal.toLocaleString()}
+                      </span>
+                    </DetailItem>
+                  )}
                 </DetailList>
                 <div className="mt-3 flex items-center justify-between border-t border-gray-200 pt-3">
                   <span className="text-sm font-semibold text-gray-900">
@@ -556,7 +591,7 @@ const ShowOrderDetails = () => {
         icon={<FiTrash2 />}
         tone="danger"
         title="Delete this order?"
-        description="This action cannot be undone."
+        description="Its items go back in stock. This action cannot be undone."
         size="sm"
         footer={
           <>

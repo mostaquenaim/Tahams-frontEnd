@@ -1,5 +1,6 @@
 import axios from "axios";
 import Router from "next/router";
+import { SESSION_ENDED_EVENT } from "../Contexts/Auth/AuthProvider";
 
 const axiosSecure = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API,
@@ -25,6 +26,12 @@ axiosSecure.interceptors.response.use(
         // must not log the user out.
         if (error.response?.status === 401 && typeof window !== "undefined") {
             localStorage.removeItem("access_token");
+            // The email belongs to the same dead session. Left behind, it keeps
+            // AuthProvider's backendEmail pointing at the old account, so a
+            // now-logged-out visitor's cart and checkout disagree on whose
+            // cart to read (checkout then bounces back to /MyCart).
+            localStorage.removeItem("email");
+            window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
             if (Router.pathname !== "/login") {
                 Router.push("/login");
             }

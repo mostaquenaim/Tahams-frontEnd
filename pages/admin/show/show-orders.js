@@ -26,7 +26,7 @@ import useGroupOrders from '../../../Hooks/useGroupOrders';
 import useAdminBadgeCounts, {
   refreshAdminBadges,
 } from '../../../Hooks/useAdminBadgeCounts';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getOrderStatus } from '../../../utils/orderStatus';
 import { fetchRegionsData } from '../../../utils/regions';
 import { isBuildPhase } from '../../../utils/staticFetch';
@@ -91,12 +91,23 @@ const SORTABLE_COLUMNS = new Set([
   'status',
 ]);
 
-const STATUS_OPTIONS = [
+// The backend filters on the exact deliveryStatus.name, so the options come
+// from its own status list (GET /admin/get-all-delivery-status). This list is
+// only a fallback while that loads or if it fails.
+const FALLBACK_STATUS_NAMES = [
+  'Pending',
+  'Order Received',
+  'Processing',
+  'Ready to Ship',
+  'Dropped Off',
+  'Out for Delivery',
+  'Delivered',
+  'Cancelled',
+];
+
+const toStatusOptions = (names) => [
   { value: 'all', label: 'All statuses' },
-  { value: 'Order Placed', label: 'Order Placed' },
-  { value: 'Order Received', label: 'Order Received' },
-  { value: 'Delivered', label: 'Delivered' },
-  { value: 'Cancelled', label: 'Cancelled' },
+  ...names.map((name) => ({ value: name, label: name })),
 ];
 
 const getOrderTotal = (group) =>
@@ -162,6 +173,22 @@ const OrdersPanel = ({ data, tabs, active }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [addressFilter, setAddressFilter] = useState('all');
+
+  const { data: deliveryStatuses } = useQuery({
+    queryKey: ['deliveryStatuses'],
+    queryFn: async () => (await axiosSecure.get('/admin/get-all-delivery-status')).data,
+    enabled: !loading,
+    staleTime: 10 * 60 * 1000,
+  });
+  const statusOptions = useMemo(() => {
+    const names = Array.isArray(deliveryStatuses) && deliveryStatuses.length
+      ? [...deliveryStatuses]
+          .sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+          .map((status) => status.name)
+          .filter(Boolean)
+      : FALLBACK_STATUS_NAMES;
+    return toStatusOptions(names);
+  }, [deliveryStatuses]);
   const [hideCancelled, setHideCancelled] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -772,7 +799,7 @@ const OrdersPanel = ({ data, tabs, active }) => {
               onValueChange={setStatusFilter}
               aria-label="Status"
             >
-              {STATUS_OPTIONS.map((option) => (
+              {statusOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

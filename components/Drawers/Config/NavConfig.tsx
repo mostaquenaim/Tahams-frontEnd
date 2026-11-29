@@ -76,6 +76,7 @@ export const NAV_CONFIG = [
       { href: '/admin/payments/transactions', label: 'All Transactions' },
       { href: '/admin/payments/refunds', label: 'Refund Requests' },
       { href: '/admin/payments/payouts', label: 'Vendor Payouts' },
+      { href: '/admin/payments/payment-methods', label: 'Payment Methods' },
     ],
   },
   {
@@ -190,6 +191,7 @@ export const NAV_CONFIG = [
         href: '/admin/settings/rearrange-navbar',
         label: 'Rearrange Navbar Items',
       },
+      { href: '/admin/settings/site-info', label: 'Site Info' },
       { href: '/admin/manage/audit-log', label: 'Audit Log' },
     ],
   },

@@ -23,6 +23,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import ProductSize from '/components/Product/ProductSize';
 import { FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus } from 'react-icons/fi';
 import { formatBDT } from '../../../utils/pricing';
+import { MAX_LINE_QUANTITY } from '../../../utils/cartLimits';
 import { apiGet } from '../../../utils/staticFetch';
 import AddedToCartBar from '/components/Cart/AddedToCartBar';
 import {
@@ -145,17 +146,12 @@ const Product = ({ product }) => {
 
   // set custom email
   useEffect(() => {
+    // Same order as useCart and buy-now, so the item lands in the cart that
+    // checkout reads.
     if (!loading) {
-      if (!user) {
-        // console.log('ekhane dhukse');
-        const guestCustomerInfo = getGuestCustomerInfo();
-        setCustomEmail(guestCustomerInfo.email);
-      } else {
-        // console.log('acheee');
-        setCustomEmail(user?.email || backendEmail);
-      }
+      setCustomEmail(user?.email || backendEmail || getGuestCustomerInfo().email);
     }
-  }, [loading, user]);
+  }, [loading, user, backendEmail]);
 
   const checkIfWished = async (productId, customerEmail) => {
     setPending(true);
@@ -264,8 +260,8 @@ const Product = ({ product }) => {
             `No more stock available. Only ${item.quantity} left in size ${selectedSize}.`,
             { id: 'stock-limit' },
           );
-        } else if (quantity >= 30) {
-          toast.error('You can order up to 30 of this item at a time.', {
+        } else if (quantity >= MAX_LINE_QUANTITY) {
+          toast.error(`You can order up to ${MAX_LINE_QUANTITY} of this item at a time.`, {
             id: 'stock-limit',
           });
         } else {
@@ -573,8 +569,13 @@ const Product = ({ product }) => {
               )}
             </div>
             {vatPercentage > 0 && (
+              // VAT is charged on the full selling price, not the discounted
+              // one (see utils/pricing.js), so "+5%" of the price above would
+              // under-state it. Show the amount itself.
               <p className="mt-1 text-xs text-gray-500">
-                + {vatPercentage}% VAT added at checkout
+                + {formatBDT(Math.ceil((sellingPrice * vatPercentage) / 100))}{' '}
+                VAT ({vatPercentage}% of {formatBDT(sellingPrice)}) added at
+                checkout
               </p>
             )}
 
