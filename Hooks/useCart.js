@@ -3,6 +3,7 @@ import useAxiosPublic from "./useAxiosPublic";
 import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "/Contexts/Auth/AuthProvider";
 import { getGuestCustomerInfo } from "../utils/guestCustomer";
+import { cartAuthHeaders } from "../utils/cartAuth";
 
 const useCart = () => {
     const axiosPublic = useAxiosPublic();
@@ -27,7 +28,10 @@ const useCart = () => {
             return [];
         }
 
-        const res = await axiosPublic.get(`/admin/get-all-carts?email=${encodeURIComponent(cartEmail)}`);
+        const res = await axiosPublic.get(
+            `/admin/get-all-carts?email=${encodeURIComponent(cartEmail)}`,
+            { headers: await cartAuthHeaders(user, cartEmail) },
+        );
         // console.log(res.data);
         const result = res.data.filter((item) => !item.isBought);
         // console.log(result);
