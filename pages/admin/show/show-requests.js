@@ -38,6 +38,11 @@ import {
   Tr,
 } from '../../../components/Admin';
 
+// The name on the order first: guests have no account name, so going by the
+// account alone showed "—" for them (and crashed with no account at all).
+const customerName = (request) =>
+  request?.cart?.history?.fullName || request?.cart?.customer?.name || '';
+
 const ShowRequests = () => {
   const [requests, refetch, isPending] = useRequests();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,12 +59,13 @@ const ShowRequests = () => {
   const router = useRouter();
 
   // Filter and sort requests
+  const term = searchTerm.toLowerCase();
   const filteredRequests = requests.filter(request => {
     const matchesSearch =
-      request.cart.customer.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.cart.ProductName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.reason.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.id.toString().includes(searchTerm);
+      customerName(request).toLowerCase().includes(term) ||
+      (request.cart?.ProductName || '').toLowerCase().includes(term) ||
+      (request.reason || '').toLowerCase().includes(term) ||
+      String(request.id).includes(searchTerm);
 
     const matchesStatus =
       statusFilter === 'all' ||
@@ -76,8 +82,9 @@ const ShowRequests = () => {
       sortableItems.sort((a, b) => {
         // Handle nested properties
         const getValue = (obj, key) => {
+          if (key === 'customerName') return customerName(obj).toLowerCase();
           if (key.includes('.')) {
-            return key.split('.').reduce((o, i) => o[i], obj);
+            return key.split('.').reduce((o, i) => o?.[i], obj);
           }
           return obj[key];
         };
@@ -270,7 +277,7 @@ const ShowRequests = () => {
         <Table>
           <THead>
             {sortableTh('id', 'ID')}
-            {sortableTh('cart.customer.name', 'Customer')}
+            {sortableTh('customerName', 'Customer')}
             {sortableTh('cart.ProductName', 'Product')}
             {sortableTh('quantity', 'Qty', 'right')}
             <Th>Status</Th>
@@ -294,7 +301,7 @@ const ShowRequests = () => {
                     #{request.id}
                   </Td>
                   <Td nowrap className="font-medium text-gray-900">
-                    {request.cart.customer.name || '—'}
+                    {customerName(request) || '—'}
                   </Td>
                   <Td>
                     <p className="max-w-xs truncate" title={request.cart.ProductName}>
@@ -369,7 +376,7 @@ const ShowRequests = () => {
             <dd className="font-medium text-gray-900">#{selectedRequest.id}</dd>
             <dt className="text-gray-500">Customer</dt>
             <dd className="font-medium text-gray-900">
-              {selectedRequest.cart.customer.name}
+              {customerName(selectedRequest) || '—'}
             </dd>
             <dt className="text-gray-500">Product</dt>
             <dd className="font-medium text-gray-900">

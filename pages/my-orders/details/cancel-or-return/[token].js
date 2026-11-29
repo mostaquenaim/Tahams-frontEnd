@@ -89,6 +89,11 @@ const CancelOrReturn = () => {
     // already took units off).
     const openLines = orderDetails.filter((item) => Number(item.Quantity) > 0);
 
+    // Before it ships (status 1-3) it's a cancellation, after that a return
+    // (same rule as the order page's menu).
+    const isCancel = (orderDetails[0]?.history?.deliveryStatus?.id || 1) < 4;
+    const word = isCancel ? 'cancel' : 'return';
+
     const handleQuantityChange = (itemId, wanted) => {
         const line = openLines.find((item) => item.id === itemId);
         const max = Number(line?.Quantity) || 0;
@@ -120,7 +125,7 @@ const CancelOrReturn = () => {
             });
 
             if (res.data.success === true) {
-                toast.success('Your cancellation request has been sent', {
+                toast.success(`Your ${isCancel ? 'cancellation' : 'return'} request has been sent`, {
                     position: "top-center",
                     autoClose: 3000, // time in ms
                     hideProgressBar: false,
@@ -255,13 +260,15 @@ const CancelOrReturn = () => {
             <Head>
                 <title>Cancellation/Return - {token && token} </title>
             </Head>
-            <div className="pt-20 lg:pt-40 flex items-center justify-center bg-black bg-opacity-50">
+            {/* Same top space as the page's other states, so the heading
+                clears the fixed site header. */}
+            <div className="pt-40 lg:pt-56 pb-16 flex items-center justify-center bg-black bg-opacity-50">
                 <div className="bg-white p-8 rounded-lg shadow-lg">
                     <h2 className="text-2xl font-bold mb-4">
-                        Confirm {orderDetails.length > 0 && ((history?.deliveryStatus?.id || 1) < 4 ? 'Cancellation' : 'Return')}
+                        Confirm {isCancel ? 'Cancellation' : 'Return'}
                     </h2>
                     <div>
-                        <h1 className='font-semibold text-lg'>Select product to return</h1>
+                        <h3 className='font-semibold text-lg'>Choose the items to {word}</h3>
                         <div className="overflow-x-auto">
                             <table className="min-w-full bg-white border border-gray-200 rounded-lg">
                                 <thead>
@@ -276,7 +283,7 @@ const CancelOrReturn = () => {
                                 </tbody>
                             </table>
                             <div className="mb-4">
-                                <label className="block text-sm font-medium text-gray-700">Reason for Cancellation/Return:</label>
+                                <label className="block text-sm font-medium text-gray-700">Reason for {isCancel ? 'cancelling' : 'returning'}:</label>
                                 <textarea
                                     value={reason}
                                     onChange={(e) => setReason(e.target.value)}
