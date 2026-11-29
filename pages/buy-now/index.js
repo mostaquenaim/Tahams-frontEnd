@@ -8,6 +8,7 @@ import FinalCart from '../../components/Cart/FinalCart';
 import { AuthContext } from '../../Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
+import { cartAuthHeaders } from '../../utils/cartAuth';
 import { fetchRegions } from '../../utils/regions';
 import { isBuildPhase } from '../../utils/staticFetch';
 
@@ -50,6 +51,7 @@ const BuyNow = ({ regions }) => {
         const email = user?.email || backendEmail || getGuestCustomerInfo().email;
         const res = await axiosPublic.get(
           `/admin/get-all-carts?email=${encodeURIComponent(email)}`,
+          { headers: await cartAuthHeaders(user, email) },
         );
         const available = res.data.filter((item) => !item.isBought);
         fresh = stored

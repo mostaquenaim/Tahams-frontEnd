@@ -1,14 +1,27 @@
+const randomId = () => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+        return crypto.randomUUID();
+    }
+    // randomUUID needs a secure context; getRandomValues doesn't.
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+};
+
 export const getGuestCustomerInfo = (user) => {
     // console.log(user,'usersss');
      // Check for guest customer info in localStorage
      let guestCustomerInfo = JSON.parse(localStorage.getItem('guestCustomerInfo'));
 
     if (!guestCustomerInfo) {
-        const randomNumber = Math.floor(Math.random() * 1000);
+        // The guest email is the only thing that unlocks a guest's cart (see
+        // the backend's CartOwnerGuard), so it must be unguessable. The old
+        // guest<timestamp><0-999> format still works for existing guests.
+        const id = randomId();
 
         guestCustomerInfo = {
-            username: `guest${Date.now()}${randomNumber}`,
-            email: `guest${Date.now()}${randomNumber}@tahamsbd.com`,
+            username: `guest-${id}`,
+            email: `guest-${id}@tahamsbd.com`,
         };
 
         localStorage.setItem('guestCustomerInfo', JSON.stringify(guestCustomerInfo));
@@ -54,8 +67,17 @@ export const mergeGuestCartIntoAccount = async (axiosClient, realEmail) => {
 
     if (!guestEmail || guestEmail === realEmail) return;
 
+    // The backend only merges into the account the token proves. The
+    // caller has just stored this session's access_token.
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
     try {
-        await axiosClient.post('/admin/merge-guest-cart', { guestEmail, realEmail });
+        await axiosClient.post(
+            '/admin/merge-guest-cart',
+            { guestEmail, realEmail },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
         localStorage.removeItem('guestCustomerInfo');
     } catch (error) {
         console.error('Failed to merge guest cart:', error.message);
