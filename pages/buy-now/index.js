@@ -11,6 +11,7 @@ import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { cartAuthHeaders } from '../../utils/cartAuth';
 import { fetchRegions } from '../../utils/regions';
 import { isBuildPhase } from '../../utils/staticFetch';
+import { deliveryFeeFor } from '../../utils/deliveryFee';
 
 const readSelectedItems = () => {
   try {
@@ -115,6 +116,7 @@ const BuyNow = ({ regions }) => {
                   items={items}
                   deliveryFee={deliveryFee}
                   onDeliveryFeeChange={setDeliveryFee}
+                  deliveryFeeFor={deliveryFeeFor}
                 />
               </div>
               <div className="order-1 min-w-0 lg:order-2 lg:col-span-2">

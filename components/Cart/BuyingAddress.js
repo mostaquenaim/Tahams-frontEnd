@@ -108,7 +108,7 @@ function ChoiceCard({ selected, onSelect, icon, title, subtitle, name }) {
   );
 }
 
-const BuyingAddress = ({ regions = [], items, onDeliveryFeeChange }) => {
+const BuyingAddress = ({ regions = [], items, onDeliveryFeeChange, deliveryFeeFor }) => {
   const router = useRouter();
   const axiosPublic = useAxiosPublic();
   const { user, backendEmail } = useContext(AuthContext);
