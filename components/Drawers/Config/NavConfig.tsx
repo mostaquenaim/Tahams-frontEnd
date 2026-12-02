@@ -167,8 +167,8 @@ export const NAV_CONFIG = [
     Tasks: [
       { href: '/admin/add/add-new-arrivals', label: 'New Arrivals' },
       { href: '/admin/edit/home-sections', label: 'Home Page Sections' },
-      { href: '/admin/add/add-new-pop-up', label: 'Add Pop-Up' },
-      { href: '/admin/edit/update-pop-up', label: 'Update Pop-Up' },
+      { href: '/admin/edit/update-pop-up', label: 'Pop-Ups' },
+      { href: '/admin/add/add-new-pop-up', label: 'New Pop-Up' },
       { href: '/admin/edit/update-discount', label: 'Update Discount' },
     ],
   },
