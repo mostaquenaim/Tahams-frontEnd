@@ -1,8 +1,11 @@
 import useAxiosPublic from '../../../Hooks/useAxiosPublic';
+import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import { MdOutlineKeyboardArrowDown } from 'react-icons/md';
 import ListListComponent from './components/ListListComponent';
+import { categoryHref, genderHref } from '/utils/catalog';
 
+// `cat` is a category, or a gender (Men/Women) grouping several of them.
 const ListComponent = ({
   cat,
   cats = [],
@@ -32,6 +35,7 @@ const ListComponent = ({
     children,
     parentClass,
     parentName,
+    href,
     isGenderVaried,
     filename,
   }) => {
@@ -42,22 +46,19 @@ const ListComponent = ({
       setOpenUl((v) => !v);
     };
 
-    // Desktop menus (Men/Women included) open on hover via .ulClass in navStyle.css
+    // Desktop menus (Men/Women included) open on hover via .ulClass in
+    // navStyle.css; clicking the name opens the full listing.
     return (
       <div className={`${!isSide && parentClass}`}>
-        {parentName != 'Men' && parentName != 'Women' && !isSide ? (
-          <a
-            href={`/categories/${parentName}`}
-            onClick={handleOpenUl}
-            className="group"
-          >
+        {!isSide ? (
+          <Link href={href} className="group">
             <span
               className={`hover:opacity-70 transition-opacity flex gap-1 items-center`}
             >
               {parentName}
               <MdOutlineKeyboardArrowDown></MdOutlineKeyboardArrowDown>
             </span>
-          </a>
+          </Link>
         ) : (
           <span
             onClick={handleOpenUl}
@@ -93,6 +94,11 @@ const ListComponent = ({
       <List
         parentClass={isSide ? 'ulDrawerClass' : 'ulClass'}
         parentName={cat.name}
+        href={
+          cat.name == 'Men' || cat.name == 'Women'
+            ? genderHref(cat)
+            : categoryHref(cat)
+        }
         isSide={isSide}
         isGenderVaried={cat.isGenderVaried}
         filename={cat.isGenderVaried ? cat.filename : ''}
