@@ -6,7 +6,7 @@ import ShopByCategory from '/components/ShopByCategory/ShopByCategory';
 import WhyUs from '/components/WhyUs/WhyUs';
 import Payment from '/components/Payment/Payment';
 import StorePopUp from '/components/Home/StorePopUp';
-import TagManager from 'react-gtm-module';
+import { initGtm } from '/utils/gtm';
 import Head from 'next/head';
 import NewArrival from '/components/Home/NewArrival/NewArrival';
 import Popular from '/components/Home/Popular/Popular';
@@ -40,12 +40,8 @@ export default function Home({
     }
   }, []);
 
-  const tagManagerArgs = {
-    gtmId: process.env.NEXT_PUBLIC_GTM_ID, // Replace with your GTM ID
-  };
-
   useEffect(() => {
-    TagManager.initialize(tagManagerArgs);
+    initGtm();
   }, []);
 
   const [photos, setPhotos] = useState([

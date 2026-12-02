@@ -20,6 +20,7 @@ const FetchProducts = ({
   categories,
   admin = false,
   query = '',
+  title = '',
   isLoading = false,
 }) => {
   // console.log(categories,'categories');
@@ -37,10 +38,11 @@ const FetchProducts = ({
   // Dynamic Category Name Extraction
   const categoryName = useMemo(() => {
     return (
+      title ||
       categories?.[0]?.pscs?.[0]?.category?.category?.category?.name ||
       'Collection'
     );
-  }, [categories]);
+  }, [categories, title]);
 
   useEffect(() => {
     setWindowWidth(window.innerWidth);
@@ -170,7 +172,7 @@ const FetchProducts = ({
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="md:hidden drawer w-auto">
+            <div className="lg:hidden drawer w-auto">
               <input
                 id="filter-drawer"
                 type="checkbox"

@@ -26,7 +26,7 @@ const FilterComp = ({
 
     return (
         <div className="flex flex-col h-full bg-white">
-            <div className="flex-grow space-y-8 pb-24 md:pb-6">
+            <div className="flex-grow space-y-8 pb-24 lg:pb-6">
                 
                 {/* Colors Section - Visual Swatches */}
                 <div className="filter-section">
@@ -132,7 +132,7 @@ const FilterComp = ({
             </div>
 
             {/* Mobile Action Footer - Sticky for small devices */}
-            <div className="md:hidden fixed bottom-0 left-0 w-full p-4 bg-white border-t border-slate-100 flex gap-3 z-50">
+            <div className="lg:hidden fixed bottom-0 left-0 w-full p-4 bg-white border-t border-slate-100 flex gap-3 z-50">
                 <button 
                     onClick={clearAll}
                     className="flex-1 flex items-center justify-center gap-2 py-3 border border-slate-200 rounded-xl text-slate-500 font-semibold text-sm hover:bg-slate-50 transition-colors"

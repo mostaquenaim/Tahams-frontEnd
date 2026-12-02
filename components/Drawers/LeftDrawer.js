@@ -3,6 +3,7 @@ import {
   useNavSubCategories,
   useNavSubSubCategories,
 } from '/Hooks/useNavSubCategories';
+import { categoryHref, genderHref } from '/utils/catalog';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -146,6 +147,17 @@ const SubCategorySection = ({ sub, defaultOpen }) => {
   );
 };
 
+const ShopAllLink = ({ href, name }) => (
+  <div className="px-5 pt-4">
+    <Link
+      href={href}
+      className="flex h-11 w-full items-center justify-center rounded-full bg-black text-sm font-semibold uppercase tracking-wider text-white transition-opacity active:opacity-80"
+    >
+      Shop all {name}
+    </Link>
+  </div>
+);
+
 const CategoryPanel = ({ cat }) => {
   const { subCategories, isPending, isError } = useNavSubCategories(cat.id);
   const [imgOk, setImgOk] = useState(true);
@@ -162,14 +174,7 @@ const CategoryPanel = ({ cat }) => {
           />
         </div>
       )}
-      <div className="px-5 pt-4">
-        <Link
-          href={`/categories/${encodeURIComponent(cat.name)}`}
-          className="flex h-11 w-full items-center justify-center rounded-full bg-black text-sm font-semibold uppercase tracking-wider text-white transition-opacity active:opacity-80"
-        >
-          Shop all {cat.name}
-        </Link>
-      </div>
+      <ShopAllLink href={categoryHref(cat)} name={cat.name} />
       {isPending ? (
         <Loading />
       ) : isError ? (
@@ -394,16 +399,19 @@ const LeftDrawer = ({
     return items.length === 0 ? (
       <p className="px-5 py-8 text-center text-sm text-gray-400">Coming soon</p>
     ) : (
-      <ul className="pt-2">
-        {items.map((cat) => (
-          <DrillRow
-            key={`gc-${cat.id}`}
-            onClick={() => push({ type: 'category', item: cat })}
-          >
-            {cat.name}
-          </DrillRow>
-        ))}
-      </ul>
+      <>
+        <ShopAllLink href={genderHref(gender)} name={gender.name} />
+        <ul className="pt-2">
+          {items.map((cat) => (
+            <DrillRow
+              key={`gc-${cat.id}`}
+              onClick={() => push({ type: 'category', item: cat })}
+            >
+              {cat.name}
+            </DrillRow>
+          ))}
+        </ul>
+      </>
     );
   };
 
