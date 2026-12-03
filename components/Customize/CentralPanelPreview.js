@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { IMAGE_ACCEPT } from '/utils/imageFiles';
 import { IoIosResize } from 'react-icons/io';
 
 const CentralPanelPreview = ({
@@ -261,7 +262,7 @@ const CentralPanelPreview = ({
               type="file"
               ref={fileInputRef}
               onChange={addImage}
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               className="hidden"
               aria-label="Image upload"
             />

@@ -11,6 +11,11 @@ import useLoadSubSubCategories from '../../../../../Hooks/useLoadSubSubCategorie
 import useLoadSizes from '../../../../../Hooks/useLoadSizes';
 import Head from 'next/head';
 import imageCompression from 'browser-image-compression';
+import {
+  IMAGE_ACCEPT,
+  imageFileProblem,
+  isSupportedImage,
+} from '../../../../../utils/imageFiles';
 
 export const compressImage = async (item) => {
   const options = {
@@ -250,11 +255,11 @@ const EditProduct = ({ product }) => {
 
     const filesToUpload = newImages.length > 0 ? newImages : existingImages;
 
+    // Only newly picked files are uploaded (existing pictures are records, not
+    // File objects). Unsupported files were already refused when picked.
     for (const item of filesToUpload) {
-      if (item && item.type && item.type.startsWith('image/')) {
+      if (item instanceof File && isSupportedImage(item)) {
         formData.append('myfiles', item);
-      } else {
-        console.warn('Skipping unsupported file:', item);
       }
     }
 
@@ -274,7 +279,10 @@ const EditProduct = ({ product }) => {
       toast.success('Product pictures updated successfully');
     } catch (error) {
       console.error(error.message);
-      toast.error('Product pictures update unsuccessful: ' + error.message);
+      toast.error(
+        'Product pictures update unsuccessful: ' +
+          (error.response?.data?.message || error.message),
+      );
     }
   };
 
@@ -291,7 +299,16 @@ const EditProduct = ({ product }) => {
   const MAX_TOTAL_IMAGES = 6;
 
   const handleAddNewImage = (e) => {
-    const files = Array.from(e.target.files);
+    const picked = Array.from(e.target.files);
+    const files = picked.filter((file) => {
+      const problem = imageFileProblem(file);
+      if (problem) toast.error(problem);
+      return !problem;
+    });
+    if (files.length === 0) {
+      e.target.value = '';
+      return;
+    }
     const currentTotal = 1 + newImages.length;
     const remainingSlots = MAX_TOTAL_IMAGES - currentTotal;
 
@@ -315,17 +332,7 @@ const EditProduct = ({ product }) => {
 
   const validateFile = (files) => {
     if (files && files.length > 0) {
-      const file = files[0];
-      const allowedTypes = [
-        'image/jpg',
-        'image/png',
-        'image/jpeg',
-        'image/gif',
-        'image/webp',
-      ];
-      if (!allowedTypes.includes(file.type)) {
-        return 'Please upload a valid image file (PNG, JPG, GIF, WebP)';
-      }
+      return imageFileProblem(files[0]) || true;
     }
     return true;
   };
@@ -629,6 +636,7 @@ const EditProduct = ({ product }) => {
                     <input
                       type="file"
                       id="myfile"
+                      accept={IMAGE_ACCEPT}
                       className="hidden"
                       {...register('myfile', {
                         required: false, // not always required if old image exists
@@ -643,7 +651,8 @@ const EditProduct = ({ product }) => {
                   <p className="mt-2 text-sm text-red-600">
                     {errors.myfile.type === 'required'
                       ? 'Featured image is required'
-                      : 'Please upload a valid image file (PNG, JPG, GIF)'}
+                      : errors.myfile.message ||
+                        'Use a JPG, PNG, WebP or GIF image.'}
                   </p>
                 )}
               </div>
@@ -720,7 +729,7 @@ const EditProduct = ({ product }) => {
                       </div>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept={IMAGE_ACCEPT}
                         multiple
                         className="hidden"
                         onChange={handleAddNewImage}

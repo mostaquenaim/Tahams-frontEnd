@@ -24,7 +24,9 @@ import {
     Td,
     Th,
     Tr,
+    getErrorMessage,
 } from "../../../../components/Admin";
+import { IMAGE_ACCEPT, imageFileProblem } from "../../../../utils/imageFiles";
 
 const ProductType = () => {
     const [subSubCategories, refetch, isPending] = useLoadSubSubCategories();
@@ -43,7 +45,12 @@ const ProductType = () => {
     const handleEditSizeChart = async (item) => {
         if (editItem === item.id) {
             if (!myfile) {
-                console.error('No file selected');
+                Swal.fire({ icon: 'info', title: 'Choose a size chart image first.' });
+                return;
+            }
+            const problem = imageFileProblem(myfile);
+            if (problem) {
+                Swal.fire({ icon: 'error', title: "Can't use this file", text: problem });
                 return;
             }
 
@@ -62,6 +69,11 @@ const ProductType = () => {
                 refetch();
             } catch (error) {
                 console.error('Error uploading file:', error.response?.data || error.message);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Size chart not saved',
+                    text: getErrorMessage(error, 'The upload failed. Please try again.'),
+                });
             } finally {
                 setSavingChart(false);
             }
@@ -264,7 +276,7 @@ const ProductType = () => {
 
                                             {editItem === item.id ? (
                                                 <div className="flex min-w-0 flex-col gap-2">
-                                                    <FileInput onChange={(e) => setMyFile(e.target.files[0])} />
+                                                    <FileInput accept={IMAGE_ACCEPT} onChange={(e) => setMyFile(e.target.files[0])} />
                                                     <div className="flex gap-1.5">
                                                         <Button
                                                             size="sm"

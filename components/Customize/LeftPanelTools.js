@@ -8,6 +8,7 @@ import {
   Upload,
 } from 'lucide-react';
 import React, { useState } from 'react';
+import { IMAGE_ACCEPT } from '/utils/imageFiles';
 
 const LeftPanelTools = ({
   tshirtColors,
@@ -213,7 +214,7 @@ const LeftPanelTools = ({
               type="file"
               ref={fileInputRef}
               onChange={addImage}
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               className="hidden"
               aria-label="Image upload"
             />
