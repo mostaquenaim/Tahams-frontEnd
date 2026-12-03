@@ -440,7 +440,10 @@ export default function AddProduct() {
       } catch (err) {
         console.error(err);
         toast.error(
-          'The product was saved, but the extra images could not be uploaded. Add them from the product page.',
+          `The product was saved, but the extra images could not be uploaded (${getErrorMessage(
+            err,
+            'upload failed',
+          )}). Add them from the product page.`,
           { duration: 8000 },
         );
       }

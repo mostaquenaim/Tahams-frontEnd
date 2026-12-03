@@ -8,6 +8,7 @@ import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { usePaymentMethods } from '../../Hooks/useCheckoutConfig';
 import { generateTempItems, pushToDataLayer } from '../../utils/ga4';
 import { formatBDT } from '../../utils/pricing';
+import { IMAGE_ACCEPT, imageFileProblem } from '../../utils/imageFiles';
 
 const MAX_SCREENSHOT_MB = 10;
 
@@ -78,8 +79,9 @@ const PaymentInfo = ({ history, token, email }) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setErrors((prev) => ({ ...prev, screenshot: 'Please choose an image file.' }));
+    const problem = imageFileProblem(file);
+    if (problem) {
+      setErrors((prev) => ({ ...prev, screenshot: problem }));
       event.target.value = '';
       return;
     }
@@ -136,8 +138,10 @@ const PaymentInfo = ({ history, token, email }) => {
     } catch (error) {
       console.error(error);
       const serverMessage = error?.response?.data?.message;
-      if (error?.response?.status === 400 && typeof serverMessage === 'string') {
-        // e.g. the method was switched off while this page was open
+      const status = error?.response?.status;
+      if ((status === 400 || status === 413) && typeof serverMessage === 'string') {
+        // e.g. the method was switched off while this page was open, or the
+        // screenshot isn't a usable image
         toast.error(serverMessage);
         refetchMethods();
       } else {
@@ -335,7 +339,7 @@ const PaymentInfo = ({ history, token, email }) => {
             <input
               id="screenshot"
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               onChange={handleScreenshot}
               className="block w-full rounded-xl border border-gray-300 text-sm file:mr-3 file:cursor-pointer file:border-0 file:bg-gray-100 file:px-4 file:py-3 file:text-sm file:font-medium hover:file:bg-gray-200"
             />

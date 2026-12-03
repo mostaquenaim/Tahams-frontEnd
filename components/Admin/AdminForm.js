@@ -19,6 +19,7 @@ import {
   cx,
 } from './AdminUI';
 import { IS_DEV } from '../../utils/devRandom';
+import { IMAGE_ACCEPT, imageFileProblem } from '../../utils/imageFiles';
 
 // Form building blocks for admin create/edit pages. They compose the
 // primitives in AdminUI so forms look like the list pages.
@@ -255,19 +256,9 @@ export function ComingSoon({ title, description, icon }) {
   );
 }
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-
 // Returns an error string for an unacceptable image file, otherwise ''.
-export const validateImageFile = (file, maxMb = 5) => {
-  if (!file) return '';
-  if (!IMAGE_TYPES.includes(file.type)) {
-    return 'Please choose a PNG, JPG, GIF or WebP image.';
-  }
-  if (file.size > maxMb * 1024 * 1024) {
-    return `Image must be smaller than ${maxMb}MB.`;
-  }
-  return '';
-};
+// Same rule as the backend (utils/imageFiles.js).
+export const validateImageFile = (file, maxMb = 5) => imageFileProblem(file, maxMb);
 
 // Keeps the previous array while its items are unchanged, so callers can pass
 // a fresh array literal each render without retriggering effects.
@@ -361,7 +352,7 @@ export function ImageDropzone({
         <input
           id={id}
           type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp"
+          accept={IMAGE_ACCEPT}
           multiple={multiple}
           onChange={handleSelect}
           className="sr-only"

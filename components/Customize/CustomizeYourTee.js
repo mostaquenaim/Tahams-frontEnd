@@ -1,6 +1,7 @@
 import React, { useState, useRef, useContext, useEffect } from 'react';
 import { Printer, Download, X, Layers } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { IMAGE_HELP, imageFileProblem } from '/utils/imageFiles';
 import TopElements from './TopElements';
 import CentralPanelPreview from './CentralPanelPreview';
 import RightPanel from './RightPanel';
@@ -595,11 +596,22 @@ const CustomizeYourTee = () => {
   // Add text element font size width and height
   const addImage = (event) => {
     const file = event.target.files[0];
+    if (event.target) event.target.value = ''; // same file can be picked again
     if (!file) return;
+
+    // Same rule the server applies when the order is sent, so a bad file is
+    // refused now instead of failing the whole order at the end.
+    const problem = imageFileProblem(file, 30);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
+      img.onerror = () =>
+        toast.error(`"${file.name}" could not be opened. ${IMAGE_HELP}`);
       img.onload = () => {
         let newWidth = parseInt(img.width);
         let newHeight = parseInt(img.height);
