@@ -27,6 +27,7 @@ import {
     Th,
     Tr,
     cx,
+    getErrorMessage,
 } from "../../../../components/Admin";
 
 const ShowAllCategories = () => {
@@ -39,6 +40,24 @@ const ShowAllCategories = () => {
     const [nameEdits, setNameEdits] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedParent, setSelectedParent] = useState('');
+    const [savingSplitId, setSavingSplitId] = useState(null);
+
+    // Menu headings: with the split on, the site menu lists this category's
+    // product types under ELITE and REGULAR (set per type on Product types).
+    const handleSplitChange = async (cat, value) => {
+        const isEnablePremium = value === 'split';
+        if (isEnablePremium === !!cat.isEnablePremium) return;
+        setSavingSplitId(cat.id);
+        try {
+            await axiosSecure.put(`/admin/update-sub-category-elite-split/${cat.id}`, { isEnablePremium });
+            await refetch();
+        } catch (error) {
+            console.error(error);
+            Swal.fire("Not saved", getErrorMessage(error, "Couldn't change the menu headings. Please try again."), "error");
+        } finally {
+            setSavingSplitId(null);
+        }
+    };
 
     const handleDelete = async (ids) => {
         const confirm = await Swal.fire({
@@ -148,7 +167,7 @@ const ShowAllCategories = () => {
         <AdminPage title="Categories">
             <PageHeader
                 title="Categories"
-                description="Rename, enable or disable, and remove categories."
+                description="Rename, enable or disable, and remove categories. Menu headings: choose Elite / Regular to split a category's product types under those two headings in the site menu."
                 actions={
                     <Button variant="primary" icon={<FiPlus />} href="/admin/add/add-category">
                         Add category
@@ -219,15 +238,16 @@ const ShowAllCategories = () => {
                         <Th className="w-16">ID</Th>
                         <Th>Name</Th>
                         <Th>Parent</Th>
+                        <Th>Menu headings</Th>
                         <Th>Status</Th>
                         <Th align="right">Actions</Th>
                     </THead>
                     <TBody>
                         {isPending ? (
-                            <SkeletonRows rows={8} cols={6} />
+                            <SkeletonRows rows={8} cols={7} />
                         ) : filteredCategories.length === 0 ? (
                             <TableEmpty
-                                colSpan={6}
+                                colSpan={7}
                                 icon={<FiFolder />}
                                 title="No categories found"
                                 description="Try a different search or parent category."
@@ -280,6 +300,19 @@ const ShowAllCategories = () => {
                                             )}
                                         </Td>
                                         <Td nowrap className="text-gray-600">{cat.category?.name || "—"}</Td>
+                                        <Td nowrap>
+                                            <Select
+                                                size="sm"
+                                                width="w-40"
+                                                value={cat.isEnablePremium ? 'split' : 'single'}
+                                                onValueChange={(value) => handleSplitChange(cat, value)}
+                                                disabled={savingSplitId === cat.id}
+                                                aria-label={`Menu headings for ${cat.name}`}
+                                            >
+                                                <option value="single">One list</option>
+                                                <option value="split">Elite / Regular</option>
+                                            </Select>
+                                        </Td>
                                         <Td nowrap>
                                             {isActive ? (
                                                 <Badge tone="success" dot>Active</Badge>

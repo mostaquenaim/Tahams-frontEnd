@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import useAxiosPublic from '../../../../Hooks/useAxiosPublic';
+import { splitEliteRegular } from '../../../../Hooks/useNavSubCategories';
 
 const ListListComponent = ({ sub, ListStyle }) => {
     const axiosPublic = useAxiosPublic();
@@ -43,15 +44,17 @@ const ListListComponent = ({ sub, ListStyle }) => {
             />
         ));
 
+    const { elite, standard } = splitEliteRegular(cats, printedCats);
+
     return (
         <div className="space-y-3">
             {sub.isEnablePremium ? (
                 <>
-                    <p className="text-sm underline">Elite</p>
-                    {renderListItems(cats.filter(cat => cat.isPremium))}
+                    {elite.length > 0 && <p className="text-sm underline">Elite</p>}
+                    {renderListItems(elite)}
 
-                    <p className="text-sm underline">Regular</p>
-                    {renderListItems(cats.filter(cat => !cat.isPremium))}
+                    {standard.length > 0 && <p className="text-sm underline">Regular</p>}
+                    {renderListItems(standard)}
                 </>
             ) : (
                 <>
