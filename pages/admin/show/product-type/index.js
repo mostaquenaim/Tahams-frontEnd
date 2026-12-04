@@ -14,6 +14,7 @@ import {
     Modal,
     PageHeader,
     SearchInput,
+    Select,
     SkeletonRows,
     TBody,
     THead,
@@ -38,6 +39,28 @@ const ProductType = () => {
     const [editNameItemId, setEditNameItemId] = useState(-1);
     const [nameEdits, setNameEdits] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
+    const [savingGroupId, setSavingGroupId] = useState(null);
+
+    // Which menu heading (ELITE or REGULAR) this type appears under. Only
+    // shown in the menu when its category has "Elite / Regular" headings on.
+    const handleGroupChange = async (item, value) => {
+        const isPremium = value === 'elite';
+        if (isPremium === !!item.isPremium) return;
+        setSavingGroupId(item.id);
+        try {
+            await axiosSecure.put(`/admin/update-product-type-elite/${item.id}`, { isPremium });
+            await refetch();
+        } catch (error) {
+            console.error(error);
+            Swal.fire({
+                icon: 'error',
+                title: 'Not saved',
+                text: getErrorMessage(error, "Couldn't change the menu group. Please try again."),
+            });
+        } finally {
+            setSavingGroupId(null);
+        }
+    };
 
     const axiosSecure = useAxiosSecure();
     const canDelete = useAdminAccess().can(P.CATALOG_DELETE);
@@ -176,7 +199,7 @@ const ProductType = () => {
         <AdminPage title="Product types">
             <PageHeader
                 title="Product types"
-                description="Rename product types, update their size charts, or remove them."
+                description="Rename product types, update their size charts, choose their menu group (Elite or Regular), or remove them."
                 actions={
                     <Button variant="primary" icon={<FiPlus />} href="/admin/add/add-product-type">
                         Add product type
@@ -206,14 +229,15 @@ const ProductType = () => {
                         <Th>Name</Th>
                         <Th>Size chart</Th>
                         <Th>Parent categories</Th>
+                        <Th>Menu group</Th>
                         <Th align="right">Actions</Th>
                     </THead>
                     <TBody>
                         {isPending ? (
-                            <SkeletonRows rows={6} cols={5} />
+                            <SkeletonRows rows={6} cols={6} />
                         ) : filteredTypes.length === 0 ? (
                             <TableEmpty
-                                colSpan={5}
+                                colSpan={6}
                                 icon={<FiType />}
                                 title="No product types found"
                                 description={searchTerm ? 'Try a different search.' : 'Add a product type to get started.'}
@@ -304,6 +328,26 @@ const ProductType = () => {
                                     {/* parent categories  */}
                                     <Td nowrap className="text-gray-600">
                                         {[item.category?.category?.name, item.category?.name].filter(Boolean).join(' › ') || '—'}
+                                    </Td>
+
+                                    {/* menu group (ELITE / REGULAR heading) */}
+                                    <Td nowrap>
+                                        <Select
+                                            size="sm"
+                                            width="w-32"
+                                            value={item.isPremium ? 'elite' : 'regular'}
+                                            onValueChange={(value) => handleGroupChange(item, value)}
+                                            disabled={savingGroupId === item.id}
+                                            aria-label={`Menu group for ${item.name}`}
+                                        >
+                                            <option value="elite">Elite</option>
+                                            <option value="regular">Regular</option>
+                                        </Select>
+                                        {item.category && !item.category.isEnablePremium && (
+                                            <p className="mt-1 text-xs text-gray-400">
+                                                Headings off for {item.category.name}
+                                            </p>
+                                        )}
                                     </Td>
                                     <Td nowrap align="right">
                                         {canDelete && (

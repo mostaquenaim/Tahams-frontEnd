@@ -1,6 +1,7 @@
 import { DrawerContext } from '/Contexts/DrawerProvider';
 import {
   useNavSubCategories,
+  splitEliteRegular,
   useNavSubSubCategories,
 } from '/Hooks/useNavSubCategories';
 import { categoryHref, genderHref } from '/utils/catalog';
@@ -100,8 +101,7 @@ const SubCategorySection = ({ sub, defaultOpen }) => {
   if (isPending) body = <Loading />;
   else if (isError) body = <p className="py-3 pl-9 text-sm text-gray-400">Couldn&apos;t load. Try again.</p>;
   else if (sub.isEnablePremium) {
-    const elite = regular.filter((item) => item.isPremium);
-    const standard = regular.filter((item) => !item.isPremium);
+    const { elite, standard } = splitEliteRegular(regular, printed);
     body = (
       <ul className="pb-2">
         {elite.length > 0 && <GroupLabel>Elite</GroupLabel>}

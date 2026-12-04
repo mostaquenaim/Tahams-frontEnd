@@ -22,6 +22,19 @@ export const useNavSubCategories = (catId, enabled = true) => {
   return { subCategories: data, isPending, isError };
 };
 
+// For a sub-category with ELITE / REGULAR headings on: every product type
+// (printed ones included, so none drop out of the menu) goes under ELITE when
+// isPremium is set, REGULAR otherwise, each sorted by name.
+export const splitEliteRegular = (regular = [], printed = []) => {
+  const all = [...regular, ...printed].sort((a, b) =>
+    (a.name || '').localeCompare(b.name || ''),
+  );
+  return {
+    elite: all.filter((item) => item.isPremium),
+    standard: all.filter((item) => !item.isPremium),
+  };
+};
+
 // Sub-sub-categories of a sub-category, grouped the same way as the desktop
 // mega menu (ListListComponent): non-printed sorted by name, printed separate.
 export const useNavSubSubCategories = (subId, enabled = true) => {
