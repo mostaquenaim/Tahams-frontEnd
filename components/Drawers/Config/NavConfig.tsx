@@ -178,6 +178,7 @@ export const NAV_CONFIG = [
     Group: 'Catalog',
     Icon: <FiGrid />,
     Tasks: [
+      { href: '/admin/attributes', label: 'Manage Attributes' },
       { href: '/admin/add/add-color', label: 'Add Color' },
       { href: '/admin/add/add-size', label: 'Add Size' },
       { href: '/admin/add/add-fabric', label: 'Add Fabric' },

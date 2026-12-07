@@ -88,7 +88,7 @@ export const PERMISSION_INFO = {
   [P.INVENTORY_UPDATE]: { label: 'Update stock' },
 
   [P.CATALOG_MANAGE]: { label: 'Manage catalog', hint: 'Series, categories, product types, sizes, colors, fabrics and navbar order.' },
-  [P.CATALOG_DELETE]: { label: 'Delete catalog items', hint: 'Delete series, categories, product types and sizes.' },
+  [P.CATALOG_DELETE]: { label: 'Delete catalog items', hint: 'Delete series, categories, product types, colours, sizes and fabrics.' },
 
   [P.CONTENT_MANAGE]: { label: 'Manage storefront content', hint: 'Banners, pop-ups, home sections and new arrivals.' },
 
@@ -215,6 +215,8 @@ export const PAGE_RULES = {
   '/admin/add/add-product-type': all(P.CATALOG_MANAGE),
   '/admin/show/product-type': all(P.CATALOG_MANAGE),
   '/admin/edit/edit-product-type': all(P.CATALOG_MANAGE),
+  // deleting there also needs catalog:delete (the button is hidden without it)
+  '/admin/attributes': all(P.CATALOG_MANAGE),
   '/admin/add/add-color': all(P.CATALOG_MANAGE),
   '/admin/add/add-size': all(P.CATALOG_MANAGE),
   '/admin/add/add-fabric': all(P.CATALOG_MANAGE),
