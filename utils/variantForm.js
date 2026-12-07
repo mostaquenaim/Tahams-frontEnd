@@ -17,6 +17,7 @@
 // '0' = it does, sold out.
 
 import { pscsInOrder } from './variants';
+import { sortSizes } from './sizeOrder';
 
 export const NO_SIZE = 'none';
 
@@ -47,7 +48,8 @@ const idOf = (key) => (key === NO_SIZE ? null : Number(key));
  * `allSizes` = every size (GET sizes), for the order.
  */
 export function variantStateFromProduct(product, allSizes = [], { forCopy = false } = {}) {
-  const order = new Map(allSizes.map((s, i) => [String(s.id), i]));
+  // XS S M L XL 2XL ... (utils/sizeOrder.js), not creation order
+  const order = new Map(sortSizes(allSizes).map((s, i) => [String(s.id), i]));
   const rank = (k) => (k === NO_SIZE ? -1 : order.get(k) ?? 1e6 + Number(k));
 
   const colours = (product?.colours || []).map((c) => {
@@ -83,6 +85,7 @@ export function variantStateFromProduct(product, allSizes = [], { forCopy = fals
     if (k === NO_SIZE && sized) continue;
     if (!types[cat].includes(k)) types[cat].push(k);
   }
+  for (const cat of Object.keys(types)) types[cat].sort((a, b) => rank(a) - rank(b));
 
   return {
     sizes,

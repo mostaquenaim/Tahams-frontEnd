@@ -24,6 +24,7 @@ import { ImageDropzone } from './AdminForm';
 import { productTypePath } from './ProductTypePicker';
 import useConfirm from './useConfirm';
 import { NO_SIZE, newColour, totalStock } from '../../utils/variantForm';
+import { sortSizes } from '../../utils/sizeOrder';
 
 // The colours / sizes / prices / product types part of the admin product
 // form (add and edit). State and payload: utils/variantForm.js.
@@ -67,9 +68,11 @@ export default function VariantsEditor({
   const [typeSearch, setTypeSearch] = useState('');
   const [confirm, confirmDialog] = useConfirm();
 
+  // XS S M L XL 2XL ..., not the order the sizes were created in
+  const orderedSizes = useMemo(() => sortSizes(sizes), [sizes]);
   const sizeOrder = useMemo(
-    () => new Map(sizes.map((s, i) => [String(s.id), i])),
-    [sizes],
+    () => new Map(orderedSizes.map((s, i) => [String(s.id), i])),
+    [orderedSizes],
   );
   const sizeName = (k) =>
     k === NO_SIZE
@@ -246,7 +249,7 @@ export default function VariantsEditor({
             (same for every colour); leave it empty for the selling price.
           </p>
           <div className="flex flex-wrap gap-2">
-            {sizes.map((s) => {
+            {orderedSizes.map((s) => {
               const k = String(s.id);
               const on = state.sizes.includes(k);
               return (

@@ -17,6 +17,7 @@ import useAxiosSecure from '../../../Hooks/useAxiosSecure';
 import { useAdminAccess } from '../../../Contexts/AdminAccessContext';
 import { P } from '../../../utils/adminAccess';
 import { listStockTotal, pscsInOrder } from '../../../utils/variants';
+import { compareSizes } from '../../../utils/sizeOrder';
 import toast from 'react-hot-toast';
 import {
   AdminPage,
@@ -538,7 +539,14 @@ const ShowProducts = () => {
         ) : stockColours.colours.some((c) => c.sizes?.length) ? (
           <ul className="-my-1 divide-y divide-gray-100">
             {stockColours.colours.flatMap((colour) =>
-              (colour.sizes || []).map((s) => ({ colour, s })),
+              [...(colour.sizes || [])]
+                .sort((a, b) =>
+                  compareSizes(
+                    { id: a.sizeId, name: a.size },
+                    { id: b.sizeId, name: b.size },
+                  ),
+                )
+                .map((s) => ({ colour, s })),
             ).map(({ colour, s }) => {
               const pendingChange =
                 (editedProducts[stockModalProduct?.id] || {})[s.variantId] || 0;
