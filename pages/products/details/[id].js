@@ -231,14 +231,16 @@ const Product = ({ product }) => {
   // What one piece costs, exactly as cart and checkout charge it
   // (utils/pricing.js): the size's own price if it has one, else the
   // product's. Before a size is picked, the lowest size price.
-  const priceOverride =
-    selectedOption?.price ??
-    (product.priceFrom != null && product.priceFrom !== product.priceTo
-      ? product.priceFrom
-      : null);
-  const price = shownPrice(product, priceOverride);
+  // A picked size without its own price costs the product's selling price,
+  // never the "from" price (that is another, cheaper size's).
   const pricedBySize =
     product.priceFrom != null && product.priceFrom !== product.priceTo;
+  const priceOverride = selectedOption
+    ? (selectedOption.price ?? null)
+    : pricedBySize
+      ? product.priceFrom
+      : null;
+  const price = shownPrice(product, priceOverride);
 
   // Every photo: featured, each colour's, then the product's others
   // (utils/variants.js galleryPhotos). Picking a colour jumps to its photos;
