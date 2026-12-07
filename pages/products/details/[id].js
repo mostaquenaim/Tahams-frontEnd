@@ -993,6 +993,19 @@ export async function getStaticProps({ params }) {
     throw error;
   }
 
+  // Combined into another product (admin "Combine products"): its old link,
+  // Google results and shared posts open that product. Permanent: combining
+  // has no undo.
+  if (product && typeof product === 'object' && product.mergedInto?.slug) {
+    return {
+      redirect: {
+        destination: `/products/details/${encodeURIComponent(product.mergedInto.slug)}`,
+        permanent: true,
+      },
+      revalidate: PRODUCT_REVALIDATE_SECONDS,
+    };
+  }
+
   // The backend answers an unknown product with an empty body.
   // A product listed nowhere (no product type) has no page.
   if (
