@@ -106,6 +106,7 @@ export const NAV_CONFIG = [
       { href: '/admin/add/add-product', label: 'Add Product' },
       { href: '/admin/publish-product', label: 'Unpublished Products' },
       { href: '/admin/all-products', label: 'All Products' },
+      { href: '/admin/combine-products', label: 'Combine Products' },
     ],
   },
   // --- NEW SECTIONS START ---

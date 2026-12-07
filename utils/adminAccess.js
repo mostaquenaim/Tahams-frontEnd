@@ -199,6 +199,8 @@ export const PAGE_RULES = {
   // Catalog
   '/admin/add/add-product': all(P.PRODUCTS_CREATE),
   '/admin/publish-product': any(P.PRODUCTS_PUBLISH, P.PRODUCTS_DELETE),
+  // looking needs edit; combining also needs delete + inventory (backend)
+  '/admin/combine-products': all(P.PRODUCTS_EDIT),
   '/admin/all-products': any(
     P.PRODUCTS_EDIT,
     P.PRODUCTS_DELETE,
