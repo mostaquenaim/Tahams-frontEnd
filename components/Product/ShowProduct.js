@@ -1,11 +1,13 @@
 import { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import { FiShoppingBag } from 'react-icons/fi';
 import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { formatBDT } from '../../utils/pricing';
+import { cardPrice, needsChoice, pscsInOrder } from '../../utils/variants';
 import { imageUrl } from '../Storefront/StorefrontUI';
 
 const ShowProduct = ({ item }) => {
@@ -13,6 +15,7 @@ const ShowProduct = ({ item }) => {
   const [userInfo, setUserInfo] = useState(null);
   const [isAddedToCart, setIsAddedToCart] = useState(false);
   const axiosPublic = useAxiosPublic();
+  const router = useRouter();
 
   const {
     sellingPrice,
@@ -23,9 +26,9 @@ const ShowProduct = ({ item }) => {
     thumbImage,
     productPictures,
   } = item;
-  const discountedPrice = parseInt(
-    (sellingPrice * (100 - discountPercentage)) / 100,
-  );
+  const price = cardPrice(item);
+  // several colours: pick one on the product page
+  const choose = needsChoice(item);
   const hasDiscount = discountPercentage > 0;
   const hoverThumb = productPictures?.[0]?.thumb;
   const detailsHref = `/products/details/${productId}`;
@@ -36,11 +39,16 @@ const ShowProduct = ({ item }) => {
 
   const handleAddToCart = async (e) => {
     e.stopPropagation();
+    if (choose) {
+      rememberCategory();
+      router.push(detailsHref);
+      return;
+    }
     const customEmail = user?.email || backendEmail || getGuestCustomerInfo().email;
 
     // Quick add uses the first size that is actually in stock. (It used to
     // take the first size even when sold out and add it with quantity 0.)
-    const firstSize = item.pscs?.find((psc) => psc.quantity > 0);
+    const firstSize = pscsInOrder(item).find((psc) => psc.quantity > 0);
     if (!firstSize) {
       toast.error('Sorry, this item is out of stock right now.');
       return;
@@ -137,11 +145,14 @@ const ShowProduct = ({ item }) => {
 
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="text-base font-semibold text-gray-900 sm:text-lg">
-            {formatBDT(discountedPrice)}
+            {price.varies && (
+              <span className="mr-1 text-xs font-normal text-gray-500">from</span>
+            )}
+            {formatBDT(price.now)}
           </span>
           {hasDiscount && (
             <span className="text-xs text-gray-400 line-through">
-              {formatBDT(sellingPrice)}
+              {formatBDT(price.base)}
             </span>
           )}
         </p>
@@ -157,7 +168,13 @@ const ShowProduct = ({ item }) => {
           }`}
         >
           <FiShoppingBag className="h-4 w-4" />
-          {!ifStock ? 'Sold out' : isAddedToCart ? 'Adding...' : 'Quick add'}
+          {!ifStock
+            ? 'Sold out'
+            : choose
+            ? 'Choose colour'
+            : isAddedToCart
+            ? 'Adding...'
+            : 'Quick add'}
         </button>
       </div>
     </article>

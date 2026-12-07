@@ -262,6 +262,12 @@ const OrderDetails = () => {
                         <span className="font-medium">Category:</span>{' '}
                         {order.category.category.category.name}
                       </p>
+                      {order.colorName && (
+                        <p className="text-gray-600">
+                          <span className="font-medium">Colour:</span>{' '}
+                          {order.colorName}
+                        </p>
+                      )}
                       <p className="text-gray-600">
                         <span className="font-medium">Size:</span>{' '}
                         {order.size || 'N/A'}
@@ -456,7 +462,7 @@ const OrderDetails = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Head>
-        <title>Order Details - {token && token}</title>
+        <title>{`Order Details - ${token || ''}`}</title>
       </Head>
       <div className="container mx-auto px-4 py-8 pt-24 md:pt-32 lg:pt-44">
         {loading ? (

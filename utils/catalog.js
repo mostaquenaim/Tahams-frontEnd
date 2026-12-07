@@ -5,6 +5,8 @@
 //   /categories/men         every category shown under that gender
 //   /categories/men-kids    one gender's half of a category name both share
 
+import { pscsInOrder } from './variants';
+
 export const slugify = (name) =>
   String(name ?? '')
     .toLowerCase()
@@ -117,12 +119,19 @@ export const toCardProduct = (product) => ({
   sellingPrice: product.sellingPrice,
   discountPercentage: product.discountPercentage,
   ifStock: product.ifStock,
+  // the card's "from ৳X" price and "Choose colour" button (utils/variants.js)
+  colourCount: product.colourCount ?? 1,
+  // every colour it's sold in, for the shop's colour filter
+  colourIds: Array.isArray(product.colourIds) ? product.colourIds : [],
+  priceFrom: product.priceFrom ?? null,
+  priceTo: product.priceTo ?? null,
   thumbImage: product.thumbImage ?? null,
   color: product.color ? { id: product.color.id, name: product.color.name } : null,
   productPictures: (product.productPictures || [])
     .slice(0, 1)
     .map(({ thumb }) => ({ thumb: thumb ?? null })),
-  pscs: (product.pscs || []).map((psc) => ({
+  // in entered order (Quick add takes the first size in stock)
+  pscs: pscsInOrder(product).map((psc) => ({
     quantity: psc.quantity,
     size: psc.size ? { name: psc.size.name } : null,
     category: psc.category ? { id: psc.category.id } : null,

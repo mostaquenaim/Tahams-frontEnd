@@ -7,6 +7,7 @@ import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { formatBDT } from '../../utils/pricing';
+import { cardPrice, needsChoice, pscsInOrder } from '../../utils/variants';
 import { imageUrl } from '../Storefront/StorefrontUI';
 
 // Compact product card for the home page sections. "Buy now" adds the first
@@ -19,9 +20,9 @@ const ShowProductSmall = ({ item }) => {
   const axiosPublic = useAxiosPublic();
 
   const { sellingPrice, discountPercentage, ifStock, productId } = item;
-  const discountedPrice = parseInt(
-    (sellingPrice * (100 - discountPercentage)) / 100,
-  );
+  const price = cardPrice(item);
+  // several colours: pick one on the product page
+  const choose = needsChoice(item);
   const hasDiscount = discountPercentage > 0;
   const hoverPhoto = item.productPictures?.[0];
   const detailsHref = `/products/details/${productId}`;
@@ -33,12 +34,17 @@ const ShowProductSmall = ({ item }) => {
 
   const handleBuyNow = async () => {
     if (!canBuy || buying) return;
+    if (choose) {
+      rememberCategory();
+      router.push(detailsHref);
+      return;
+    }
 
     const customEmail = user?.email || backendEmail || getGuestCustomerInfo().email;
 
     // The first size that is actually in stock. (It used to take the first
     // size even when sold out and add it with quantity 0 - a ৳0 line.)
-    const firstSize = item.pscs?.find((psc) => psc.quantity > 0);
+    const firstSize = pscsInOrder(item).find((psc) => psc.quantity > 0);
     if (!firstSize) {
       toast.error('Sorry, this item is out of stock right now.');
       return;
@@ -129,11 +135,14 @@ const ShowProductSmall = ({ item }) => {
         </h3>
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
           <span className="text-sm font-semibold text-gray-900">
-            {formatBDT(discountedPrice)}
+            {price.varies && (
+              <span className="mr-1 text-[11px] font-normal text-gray-500">from</span>
+            )}
+            {formatBDT(price.now)}
           </span>
           {hasDiscount && (
             <span className="text-[11px] text-gray-400 line-through">
-              {formatBDT(sellingPrice)}
+              {formatBDT(price.base)}
             </span>
           )}
         </p>
@@ -148,7 +157,13 @@ const ShowProductSmall = ({ item }) => {
           }`}
         >
           <FiShoppingBag className="h-3.5 w-3.5" />
-          {!ifStock ? 'Sold out' : buying ? 'Please wait...' : 'Buy now'}
+          {!ifStock
+            ? 'Sold out'
+            : choose
+            ? 'Choose colour'
+            : buying
+            ? 'Please wait...'
+            : 'Buy now'}
         </button>
       </div>
     </article>

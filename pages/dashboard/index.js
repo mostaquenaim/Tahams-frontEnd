@@ -12,7 +12,7 @@ import Head from 'next/head';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { cartSubtotal } from '../../utils/pricing';
+import { cartSubtotal, lineTotal } from '../../utils/pricing';
 
 const Dashboard = () => {
   const { user, logOut, loading } = useContext(AuthContext);
@@ -352,7 +352,7 @@ const Dashboard = () => {
                             <p className="text-xs text-gray-500 mt-1">Qty: {item.Quantity}</p>
                           </div>
                           <span className="text-sm font-bold text-gray-900">
-                            ৳{(item.product.sellingPrice * item.Quantity).toLocaleString()}
+                            ৳{lineTotal(item).toLocaleString()}
                           </span>
                         </div>
                       ))}

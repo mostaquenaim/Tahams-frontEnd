@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -16,6 +16,8 @@ import useProduct from '../../../Hooks/useProduct';
 import useAxiosSecure from '../../../Hooks/useAxiosSecure';
 import { useAdminAccess } from '../../../Contexts/AdminAccessContext';
 import { P } from '../../../utils/adminAccess';
+import { listStockTotal, pscsInOrder } from '../../../utils/variants';
+import toast from 'react-hot-toast';
 import {
   AdminPage,
   Badge,
@@ -34,6 +36,7 @@ import {
   Td,
   Th,
   Tr,
+  getErrorMessage,
 } from '../../../components/Admin';
 
 const ShowProducts = () => {
@@ -80,8 +83,8 @@ const ShowProducts = () => {
             return sortConfig.direction === 'ascending' ? 1 : -1;
           }
         } else if (sortConfig.key === 'stock') {
-          const aStock = a.pscs.reduce((acc, psc) => acc + psc.quantity, 0);
-          const bStock = b.pscs.reduce((acc, psc) => acc + psc.quantity, 0);
+          const aStock = listStockTotal(a);
+          const bStock = listStockTotal(b);
           if (aStock < bStock) {
             return sortConfig.direction === 'ascending' ? -1 : 1;
           }
@@ -150,6 +153,8 @@ const ShowProducts = () => {
       name: product.name + ' Copy',
       note: product.note,
       pscs: product.pscs,
+      // the add page loads the colours and sizes by it
+      productId: product.productId,
       sellingPrice: product.sellingPrice,
       serialNo: product.serialNo,
       tags: product.tags,
@@ -213,15 +218,20 @@ const ShowProducts = () => {
     });
   };
 
+  // Changes are +/- per colour and size (variant id -> delta), applied
+  // relative to the stock at save time, so a sale meanwhile isn't undone.
   const handleSave = async (productId) => {
-    const updates = editedProducts[productId];
-    if (!updates || Object.keys(updates).length === 0) return;
+    const updates = Object.fromEntries(
+      Object.entries(editedProducts[productId] || {}).filter(([, d]) => d !== 0),
+    );
+    if (Object.keys(updates).length === 0) return;
 
     setSavingStock(true);
     try {
-      await axiosSecure.put(`/admin/update-product-stock/${productId}`, {
-        stockChanges: updates,
+      await axiosSecure.put(`/admin/update-variant-stock/${productId}`, {
+        changes: updates,
       });
+      toast.success('Stock updated');
       refetch();
       setEditedProducts((prev) => {
         const updated = { ...prev };
@@ -232,14 +242,35 @@ const ShowProducts = () => {
       setStockModalProduct(null);
     } catch (error) {
       console.error('Error updating product stock:', error);
+      toast.error(getErrorMessage(error, 'Could not update the stock.'));
     } finally {
       setSavingStock(false);
     }
   };
 
-  const openStockModal = (product) => {
+  // The colours and sizes (with stock) of the product in the modal.
+  const [stockColours, setStockColours] = useState({ loading: false, colours: [], error: '' });
+  const stockRequest = useRef(0);
+  const openStockModal = async (product) => {
+    const request = ++stockRequest.current;
     setStockModalProduct(product);
     setIsStockModalOpen(true);
+    setStockColours({ loading: true, colours: [], error: '' });
+    try {
+      const { data } = await axiosSecure.get(
+        `/admin/get-product-by-id/${encodeURIComponent(product.productId)}`,
+      );
+      if (request !== stockRequest.current) return;
+      setStockColours({ loading: false, colours: data?.colours || [], error: '' });
+    } catch (error) {
+      console.error(error);
+      if (request !== stockRequest.current) return;
+      setStockColours({
+        loading: false,
+        colours: [],
+        error: getErrorMessage(error, 'Could not load the stock.'),
+      });
+    }
   };
 
   const closeStockModal = () => {
@@ -272,9 +303,9 @@ const ShowProducts = () => {
     </Th>
   );
 
-  const pendingStockChanges = Object.keys(
+  const pendingStockChanges = Object.values(
     editedProducts[stockModalProduct?.id] || {},
-  ).length;
+  ).filter((d) => d !== 0).length;
 
   return (
     <AdminPage title="Products">
@@ -335,14 +366,10 @@ const ShowProducts = () => {
               />
             ) : (
               currentProducts.map((product) => {
-                const totalStock = product.pscs.reduce(
-                  (acc, psc) => acc + psc.quantity,
-                  0,
-                );
-                const details = [
-                  product.pscs[0]?.category?.name,
-                  product.pscs[0]?.size?.name,
-                ]
+                const totalStock = listStockTotal(product);
+                // first listing as entered (rows come back unordered)
+                const first = pscsInOrder(product)[0];
+                const details = [first?.category?.name, first?.size?.name]
                   .filter(Boolean)
                   .join(' · ');
 
@@ -374,6 +401,9 @@ const ShowProducts = () => {
                           {product.color?.name && (
                             <p className="truncate text-xs text-gray-500">
                               {product.color.name}
+                              {/* first colour; the rest are in its edit page */}
+                              {Number(product.colourCount) > 1 &&
+                                ` +${Number(product.colourCount) - 1} more`}
                             </p>
                           )}
                         </div>
@@ -494,32 +524,48 @@ const ShowProducts = () => {
               icon={<FiSave />}
               loading={savingStock}
               disabled={!pendingStockChanges}
-              onClick={() => handleSave(stockModalProduct.id)}
+              onClick={() => handleSave(stockModalProduct?.id)}
             >
               Save changes
             </Button>
           </>
         }
       >
-        {stockModalProduct?.pscs?.length ? (
+        {stockColours.loading ? (
+          <p className="text-sm text-gray-500">Loading stock...</p>
+        ) : stockColours.error ? (
+          <p className="text-sm text-red-600">{stockColours.error}</p>
+        ) : stockColours.colours.some((c) => c.sizes?.length) ? (
           <ul className="-my-1 divide-y divide-gray-100">
-            {stockModalProduct.pscs.map((psc) => {
+            {stockColours.colours.flatMap((colour) =>
+              (colour.sizes || []).map((s) => ({ colour, s })),
+            ).map(({ colour, s }) => {
               const pendingChange =
-                (editedProducts[stockModalProduct.id] || {})[psc.id] || 0;
-              const displayQty = psc.quantity + pendingChange;
+                (editedProducts[stockModalProduct?.id] || {})[s.variantId] || 0;
+              const displayQty = s.stock + pendingChange;
+              const key = s.variantId;
 
               return (
                 <li
-                  key={psc.id}
+                  key={key}
                   className="flex items-center justify-between gap-4 py-3"
                 >
-                  <div className="min-w-0 text-sm">
-                    <p className="truncate font-medium text-gray-900">
-                      {psc.category?.name}
-                    </p>
-                    {psc.size?.name && (
-                      <p className="text-xs text-gray-500">{psc.size.name}</p>
+                  <div className="flex min-w-0 items-center gap-2 text-sm">
+                    {colour.colorCode && (
+                      <span
+                        className="h-4 w-4 shrink-0 rounded-full border border-gray-200"
+                        style={{ backgroundColor: colour.colorCode }}
+                        aria-hidden="true"
+                      />
                     )}
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-gray-900">
+                        {colour.name || 'No colour'}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {s.size || 'No size'}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     {pendingChange !== 0 && (
@@ -534,7 +580,7 @@ const ShowProducts = () => {
                       size="sm"
                       disabled={displayQty <= 0}
                       onClick={() =>
-                        handleQuantityChange(stockModalProduct.id, psc.id, -1)
+                        handleQuantityChange(stockModalProduct?.id, key, -1)
                       }
                     />
                     <span className="w-8 text-center text-sm font-semibold tabular-nums text-gray-900">
@@ -546,7 +592,7 @@ const ShowProducts = () => {
                       variant="secondary"
                       size="sm"
                       onClick={() =>
-                        handleQuantityChange(stockModalProduct.id, psc.id, 1)
+                        handleQuantityChange(stockModalProduct?.id, key, 1)
                       }
                     />
                   </div>
@@ -556,7 +602,8 @@ const ShowProducts = () => {
           </ul>
         ) : (
           <p className="text-sm text-gray-500">
-            No size/category rows for this product.
+            This product has no colours or sizes yet. Add them on its edit
+            page.
           </p>
         )}
       </Modal>

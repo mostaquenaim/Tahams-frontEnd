@@ -9,26 +9,27 @@ const sizeButtonClass = (active, soldOut) =>
       : 'border-gray-200 bg-white text-gray-800 hover:border-gray-500'
   }`;
 
-const SizeGroup = ({ label, sizes, selected, onSelect }) => (
+const SizeGroup = ({ label, options, selected, onSelect }) => (
   <div role="radiogroup" aria-label={label || 'Size'}>
     {label && (
       <p className="mb-2 text-sm font-medium text-gray-700">{label}</p>
     )}
     <div className="flex flex-wrap gap-2">
-      {sizes.map(({ size, quantity }) => {
-        const soldOut = !(quantity > 0);
-        const active = selected === size?.name;
+      {options.map(({ key, name, stock }) => {
+        const soldOut = !(stock > 0);
+        const active = selected === name;
         return (
           <button
-            key={size?.id}
+            key={key}
             type="button"
             role="radio"
             aria-checked={active}
             disabled={soldOut}
+            title={soldOut ? 'Sold out' : undefined}
             className={sizeButtonClass(active, soldOut)}
-            onClick={() => !soldOut && onSelect(size?.name)}
+            onClick={() => !soldOut && onSelect(name)}
           >
-            {size?.name}
+            {name}
           </button>
         );
       })}
@@ -36,42 +37,32 @@ const SizeGroup = ({ label, sizes, selected, onSelect }) => (
   </div>
 );
 
+// `options`: the sizes of the chosen colour that the chosen product type
+// sells (utils/variants.js sizeOptions). Nothing to pick for a product
+// without sizes.
 const ProductSize = ({
-  selectedCategory,
-  product,
+  options,
+  isCouples,
   selectedSize,
   handleSizeChange,
   selectedFemaleSize,
   handleFemaleSizeChange,
 }) => {
-  const filteredSizes = selectedCategory
-    ? Array.from(
-        new Map(
-          product.pscs.map((p) => [
-            p.size?.id, // unique key
-            { size: p.size, quantity: p.quantity },
-          ]),
-        ).values(),
-      )
-    : [];
-
-  if (filteredSizes.length === 0) return null;
-
-  const isCouples =
-    product.pscs[0].category.category.category.name === 'Couples';
+  const sized = (options || []).filter((o) => o.name !== null);
+  if (sized.length === 0) return null;
 
   return (
     <div className="space-y-4">
       <SizeGroup
         label={isCouples ? 'Select size - Male' : 'Select size'}
-        sizes={filteredSizes}
+        options={sized}
         selected={selectedSize}
         onSelect={handleSizeChange}
       />
       {isCouples && (
         <SizeGroup
           label="Select size - Female"
-          sizes={filteredSizes}
+          options={sized}
           selected={selectedFemaleSize}
           onSelect={handleFemaleSizeChange}
         />

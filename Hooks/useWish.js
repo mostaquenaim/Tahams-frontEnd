@@ -4,32 +4,30 @@ import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "/Contexts/Auth/AuthProvider";
 import { getGuestCustomerInfo } from "/utils/guestCustomer";
 
+// The wishlist of whoever is shopping: the same identity the product page's
+// heart saves under (Firebase user, else the backend login, else the guest).
+// It used to skip the backend login, so someone signed in that way saw an
+// empty wishlist.
 const useWish = () => {
     const axiosPublic = useAxiosPublic();
     const { user, backendEmail, loading } = useContext(AuthContext);
-    const [userData, setUserData] = useState(null)
+    const [email, setEmail] = useState(null);
 
-    useEffect(()=>{
-        if(!loading){
-            if(user){
-                setUserData(user)
-            }
-            else{
-                setUserData(getGuestCustomerInfo)
-            }
+    useEffect(() => {
+        if (!loading) {
+            setEmail(user?.email || backendEmail || getGuestCustomerInfo()?.email || null);
         }
-    },[loading, user])
+    }, [loading, user, backendEmail]);
 
     const fetchWishData = async () => {
-        const res = await axiosPublic.get(`/admin/get-wish-by-user/${userData?.email || backendEmail}`);
-        // console.log(res.data,'wish');
+        const res = await axiosPublic.get(`/admin/get-wish-by-user/${encodeURIComponent(email)}`);
         return res.data;
     };
 
-    const { isPending ,refetch, data: wish = [] } = useQuery({
-        queryKey: ['wish', userData?.email], // Include user.email in the query key
+    const { isPending, refetch, data: wish = [] } = useQuery({
+        queryKey: ['wish', email],
         queryFn: fetchWishData,
-        enabled: !loading && !!userData, // Enable the query when the user is not loading and is authenticated
+        enabled: !loading && !!email,
     });
 
     return [isPending, wish, refetch];

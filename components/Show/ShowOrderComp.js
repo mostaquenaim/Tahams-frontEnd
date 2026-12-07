@@ -94,6 +94,7 @@ const ShowOrderComp = ({ group, idx }) => {
                 </p>
                 <p className="text-xs text-gray-500">
                   {[
+                    order.colorName,
                     order.size && `Size ${order.size}`,
                     `Qty ${order.Quantity}`,
                     removedQty(order) > 0 &&

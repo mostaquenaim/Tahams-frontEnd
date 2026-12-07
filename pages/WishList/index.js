@@ -62,7 +62,12 @@ const WishList = () => {
               <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
                 {wish.map((item) => {
                   const href = `/products/details/${item.product.productId}`;
-                  const price = Math.ceil(unitPrice(item.product));
+                  // sizes priced differently: "from" the lowest, like the cards
+                  const { priceFrom, priceTo } = item.product;
+                  const from =
+                    priceFrom !== null && priceFrom !== undefined ? priceFrom : undefined;
+                  const varies = from !== undefined && priceFrom !== priceTo;
+                  const price = Math.ceil(unitPrice(item.product, from));
                   const hasDiscount = Number(item.product.discountPercentage) > 0;
                   const isRemoving = removingId === item.id;
                   return (
@@ -88,11 +93,16 @@ const WishList = () => {
                         </Link>
                         <p className="mt-1 flex items-baseline gap-2">
                           <span className="font-semibold text-gray-900">
+                            {varies && (
+                              <span className="mr-1 text-xs font-normal text-gray-500">
+                                from
+                              </span>
+                            )}
                             {formatBDT(price)}
                           </span>
                           {hasDiscount && (
                             <span className="text-xs text-gray-400 line-through">
-                              {formatBDT(item.product.sellingPrice)}
+                              {formatBDT(from ?? item.product.sellingPrice)}
                             </span>
                           )}
                         </p>

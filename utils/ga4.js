@@ -1,4 +1,4 @@
-import { cartSubtotal } from './pricing';
+import { cartSubtotal, unitPrice } from './pricing';
 
 export const pushToDataLayer = (eventName, ecommerceData, user_email) => {
   window.dataLayer = window.dataLayer || [];
@@ -31,16 +31,15 @@ export const generateTempItems = (selectedItems) =>
   selectedItems.map((item) => ({
     item_id: item.product.id,
     item_name: item.product.name,
-    item_color: item.ProductName?.split(' ')[0] || 'Unknown',
+    // the colour saved on the line ("Royal Blue"); older lines: the first
+    // word of the name, as before
+    item_color: item.colorName || item.ProductName?.split(' ')[0] || 'Unknown',
     item_series: item.category?.category?.category?.name || 'N/A',
     main_category: item.category?.category?.name || 'N/A',
     sub_category: item.category?.name || 'N/A',
+    // the size's own price when it has one (same as the cart charges)
     item_price: Number(
-      (
-        item.product.sellingPrice -
-        (item.product.sellingPrice * item.product.discountPercentage) / 100 +
-        (item.product.sellingPrice * item.product.vatPercentage) / 100
-      ).toFixed(0),
+      unitPrice(item.product, item.variant?.priceOverride).toFixed(0),
     ),
     quantity: Number(item.Quantity) || 1,
     total_views: item.product.totalViews || 0,

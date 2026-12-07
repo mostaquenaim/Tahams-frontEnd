@@ -13,8 +13,21 @@ import {
 import useSiteSettings from '../../Hooks/useSiteSettings';
 import { FiSearch } from 'react-icons/fi';
 import { Facebook, Instagram, MessageCircle, Phone } from 'lucide-react';
+import { cardPrice } from '../../utils/variants';
 
 const DEFAULT_PRICE_RANGE = [1, 10000];
+
+// Lowest and highest price a shopper can pay (after the product discount):
+// its sizes' prices when they differ, else the selling price.
+const priceSpan = (product) => {
+  const low = cardPrice(product).now;
+  const to = Number(product?.priceTo);
+  const high =
+    product?.priceTo !== null && product?.priceTo !== undefined && Number.isFinite(to)
+      ? parseInt((to * (100 - (Number(product.discountPercentage) || 0))) / 100)
+      : low;
+  return [low, Math.max(low, high)];
+};
 
 const FetchProducts = ({
   categories,
@@ -83,22 +96,28 @@ const FetchProducts = ({
 
   const filteredAndSortedProducts = useMemo(() => {
     if (!categories) return [];
+    // the filter lists colour names; products carry every colour's id
+    const selectedIds = new Set(
+      (colors || [])
+        .filter((c) => selectedColors.includes(c.name))
+        .map((c) => Number(c.id)),
+    );
     let filtered = categories.filter((product) => {
-      if (
-        selectedColors.length > 0 &&
-        !selectedColors.includes(product.color?.name)
-      )
-        return false;
-      const productPrice = parseInt(
-        (product.sellingPrice * (100 - product.discountPercentage)) / 100,
-      );
+      if (selectedColors.length > 0) {
+        const ids = Array.isArray(product.colourIds) ? product.colourIds : [];
+        const match = ids.length
+          ? ids.some((id) => selectedIds.has(Number(id)))
+          : // not summarised yet: the product's own (first) colour
+            selectedColors.includes(product.color?.name);
+        if (!match) return false;
+      }
       // Only apply the price range once the customer has changed it, so
       // products priced outside the default range aren't silently hidden.
-      if (
-        priceRangeChanged &&
-        (productPrice < priceRange[0] || productPrice > priceRange[1])
-      )
-        return false;
+      // With a price per size, any of its prices in the range counts.
+      if (priceRangeChanged) {
+        const [low, high] = priceSpan(product);
+        if (high < priceRange[0] || low > priceRange[1]) return false;
+      }
       if (
         selectedAvailability !== '' &&
         String(product.ifStock) !== selectedAvailability
@@ -109,22 +128,16 @@ const FetchProducts = ({
       return true;
     });
 
+    // by the price the card shows ("from ৳X" when sizes differ)
     if (sortOption === 'priceLowToHigh') {
-      filtered.sort(
-        (a, b) =>
-          (a.sellingPrice * (100 - a.discountPercentage)) / 100 -
-          (b.sellingPrice * (100 - b.discountPercentage)) / 100,
-      );
+      filtered.sort((a, b) => cardPrice(a).now - cardPrice(b).now);
     } else if (sortOption === 'priceHighToLow') {
-      filtered.sort(
-        (a, b) =>
-          (b.sellingPrice * (100 - b.discountPercentage)) / 100 -
-          (a.sellingPrice * (100 - a.discountPercentage)) / 100,
-      );
+      filtered.sort((a, b) => cardPrice(b).now - cardPrice(a).now);
     }
     return filtered;
   }, [
     categories,
+    colors,
     selectedColors,
     priceRange,
     priceRangeChanged,

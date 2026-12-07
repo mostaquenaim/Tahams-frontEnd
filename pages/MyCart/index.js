@@ -341,7 +341,7 @@ const MyCart = () => {
                                 </button>
                               </div>
                               <span className="whitespace-nowrap text-gray-500">
-                                × {formatBDT(Math.ceil(unitPrice(item.product)))}
+                                × {formatBDT(Math.ceil(unitPrice(item.product, item.variant?.priceOverride)))}
                               </span>
                             </div>
                             <p className="ml-auto whitespace-nowrap text-base font-bold">
