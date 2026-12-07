@@ -668,14 +668,20 @@ export default function CombineProducts() {
         </Section>
       )}
 
-      <ReviewModal
-        request={request}
-        onClose={() => setRequest(null)}
-        onDone={() => {
-          suggestions.refetch();
-          history.refetch();
-        }}
-      />
+      {/* Mounted only while a request is open, and fresh for each one: the
+          result, ticks and preview of one combine never carry over to the
+          next, and nothing renders with a cleared request. */}
+      {request && (
+        <ReviewModal
+          key={[request.mainId, ...request.otherIds].join('-')}
+          request={request}
+          onClose={() => setRequest(null)}
+          onDone={() => {
+            suggestions.refetch();
+            history.refetch();
+          }}
+        />
+      )}
       {confirmDialog}
     </AdminPage>
   );
