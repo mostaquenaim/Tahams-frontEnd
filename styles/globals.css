@@ -128,3 +128,17 @@
     padding-bottom: 5.5rem;
   }
 }
+
+/* Number boxes are typed, never stepped: no up/down arrows anywhere (a
+   click or scroll on them changed prices by a taka unnoticed). Admin
+   forms draw them as text boxes (components/Admin/AdminUI.js Input); this
+   covers any other number box. */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

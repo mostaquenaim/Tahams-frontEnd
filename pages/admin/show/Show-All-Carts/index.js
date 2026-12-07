@@ -6,6 +6,7 @@ import {
   FiShoppingCart,
 } from 'react-icons/fi';
 import useAdminCarts from '/Hooks/useAdminCarts';
+import { lineTotal } from '../../../../utils/pricing';
 import {
   AdminPage,
   Badge,
@@ -27,6 +28,11 @@ import {
 } from '/components/Admin';
 
 const COLUMN_COUNT = 9;
+
+// An ordered line: what was charged. A line still in a cart: what checkout
+// would charge (utils/pricing.js), the same as the shopper's cart shows.
+const cartLinePrice = (item) =>
+  item?.isBought && item?.totalPrice != null ? Number(item.totalPrice) : lineTotal(item);
 
 const ShowAllCarts = () => {
   const [isLoading, cart, refetch] = useAdminCarts();
@@ -75,8 +81,8 @@ const ShowAllCarts = () => {
 
         switch (sortConfig.key) {
           case 'price':
-            aVal = a.totalPrice || a.product?.sellingPrice * a.Quantity;
-            bVal = b.totalPrice || b.product?.sellingPrice * b.Quantity;
+            aVal = cartLinePrice(a);
+            bVal = cartLinePrice(b);
             break;
 
           case 'date':
@@ -308,10 +314,7 @@ const ShowAllCarts = () => {
                   </Td>
                   <Td nowrap align="right">
                     <p className="font-medium tabular-nums text-gray-900">
-                      {formatPrice(
-                        item.totalPrice ||
-                          item.product?.sellingPrice * item.Quantity,
-                      )}
+                      {formatPrice(cartLinePrice(item))}
                     </p>
                     {item.product?.discountPercentage > 0 && (
                       <p className="text-xs text-emerald-600">

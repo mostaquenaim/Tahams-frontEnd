@@ -34,6 +34,31 @@ export default function App({ Component, pageProps }) {
     AOS.init();
   }, []);
 
+  // The mouse wheel never changes a number box: over a focused one the
+  // browser steps the value (a price dropped by a taka while scrolling the
+  // page). Letting go of the box stops that; the page scrolls as normal.
+  // Arrow keys likewise: numbers are typed.
+  useEffect(() => {
+    const isNumberBox = (el) =>
+      el instanceof HTMLInputElement && el.type === 'number';
+    const onWheel = (e) => {
+      if (isNumberBox(e.target) && document.activeElement === e.target) {
+        e.target.blur();
+      }
+    };
+    const onKeyDown = (e) => {
+      if (isNumberBox(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('wheel', onWheel, { passive: true });
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('wheel', onWheel);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
   const router = useRouter();
   const isAdminRoute = router.pathname.startsWith('/admin');
   const isAdminAdd = router.pathname.startsWith('/admin/add');

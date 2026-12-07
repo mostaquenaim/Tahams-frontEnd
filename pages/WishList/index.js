@@ -6,7 +6,7 @@ import useWish from '../../Hooks/useWish';
 import { AuthContext } from '../../Contexts/Auth/AuthProvider';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { DeleteFromWish } from '../../utils/WishFunctions';
-import { formatBDT, unitPrice } from '../../utils/pricing';
+import { formatBDT, shownPrice } from '../../utils/pricing';
 import {
   PageShell,
   PageHeader,
@@ -67,8 +67,8 @@ const WishList = () => {
                   const from =
                     priceFrom !== null && priceFrom !== undefined ? priceFrom : undefined;
                   const varies = from !== undefined && priceFrom !== priceTo;
-                  const price = Math.ceil(unitPrice(item.product, from));
-                  const hasDiscount = Number(item.product.discountPercentage) > 0;
+                  const { now: price, before } = shownPrice(item.product, from);
+                  const hasDiscount = before > price;
                   const isRemoving = removingId === item.id;
                   return (
                     <li
@@ -102,7 +102,7 @@ const WishList = () => {
                           </span>
                           {hasDiscount && (
                             <span className="text-xs text-gray-400 line-through">
-                              {formatBDT(from ?? item.product.sellingPrice)}
+                              {formatBDT(before)}
                             </span>
                           )}
                         </p>

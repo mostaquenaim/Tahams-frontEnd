@@ -11,6 +11,7 @@
 // product's selling price (see utils/pricing.js).
 
 import { compareSizes, sortSizes } from './sizeOrder';
+import { shownPrice } from './pricing';
 
 export const productColours = (product) =>
   Array.isArray(product?.colours) ? product.colours : [];
@@ -83,14 +84,17 @@ export const sizeOptions = (product, colour, categoryId) => {
     });
 };
 
-// First option with stock, else the first one.
-export const defaultOption = (options) =>
-  options.find((o) => o.stock > 0) || options[0] || null;
+// The size to start with: only when there is exactly one to pick (and it
+// is in stock). With several, the shopper chooses: a preselected size got
+// added to carts on phones before the shopper had seen the sizes.
+export const onlyOption = (options) =>
+  options.length === 1 && options[0].stock > 0 ? options[0] : null;
 
-// Same size (by name) if this colour/type has it in stock, else the default.
-export const keepOrDefault = (options, sizeName) =>
-  options.find((o) => o.name === sizeName && o.stock > 0) ||
-  defaultOption(options);
+// Same size (by name) if this colour/type has it in stock, else none
+// (or the only one).
+export const keepOrNone = (options, sizeName) =>
+  (sizeName && options.find((o) => o.name === sizeName && o.stock > 0)) ||
+  onlyOption(options);
 
 // Units of this colour over every size (for "sold out" swatches).
 export const colourStock = (colour) =>
@@ -182,17 +186,28 @@ export const typeLabel = (type, allTypes = []) => {
 // link there instead of adding a guessed colour.
 export const needsChoice = (item) => Number(item?.colourCount) > 1;
 
+// Several sizes in stock: the shopper picks one on the product page too
+// (Quick add used to add the first size in stock without asking).
+export const needsSizeChoice = (item) =>
+  new Set(
+    (item?.pscs || [])
+      .filter((p) => Number(p?.quantity) > 0)
+      .map((p) => p?.size?.id ?? null),
+  ).size > 1;
+
 // Card price: the lowest size price when sizes are priced differently
-// ("from ৳X"), else the selling price; `now` after the product discount.
+// ("from ৳X"), else the selling price. `now` is exactly what one piece is
+// charged (utils/pricing.js: discount and VAT, whole taka), `base` the
+// same without the discount.
 export const cardPrice = (item) => {
   const varies =
     item?.priceFrom !== null &&
     item?.priceFrom !== undefined &&
     item.priceFrom !== item.priceTo;
-  const base =
+  const override =
     item?.priceFrom !== null && item?.priceFrom !== undefined
       ? Number(item.priceFrom)
-      : Number(item?.sellingPrice) || 0;
-  const discount = Number(item?.discountPercentage) || 0;
-  return { base, varies, now: parseInt((base * (100 - discount)) / 100) };
+      : null;
+  const { now, before } = shownPrice(item, override);
+  return { base: before, varies, now };
 };

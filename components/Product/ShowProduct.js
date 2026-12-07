@@ -7,7 +7,12 @@ import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { formatBDT } from '../../utils/pricing';
-import { cardPrice, needsChoice, pscsInOrder } from '../../utils/variants';
+import {
+  cardPrice,
+  needsChoice,
+  needsSizeChoice,
+  pscsInOrder,
+} from '../../utils/variants';
 import { imageUrl } from '../Storefront/StorefrontUI';
 
 const ShowProduct = ({ item }) => {
@@ -27,9 +32,10 @@ const ShowProduct = ({ item }) => {
     productPictures,
   } = item;
   const price = cardPrice(item);
-  // several colours: pick one on the product page
-  const choose = needsChoice(item);
-  const hasDiscount = discountPercentage > 0;
+  // several colours or sizes: pick them on the product page
+  const chooseColour = needsChoice(item);
+  const choose = chooseColour || needsSizeChoice(item);
+  const hasDiscount = price.base > price.now;
   const hoverThumb = productPictures?.[0]?.thumb;
   const detailsHref = `/products/details/${productId}`;
 
@@ -78,7 +84,13 @@ const ShowProduct = ({ item }) => {
         setShowGotoCart(Date.now());
       }
     } catch (error) {
-      toast.error("Couldn't add that to your cart. Please try again.");
+      // e.g. "Your cart already has all 3 left in this size."
+      const message = error?.response?.data?.message;
+      toast.error(
+        typeof message === 'string' && message
+          ? message
+          : "Couldn't add that to your cart. Please try again.",
+      );
     } finally {
       setTimeout(() => setIsAddedToCart(false), 700);
     }
@@ -171,7 +183,9 @@ const ShowProduct = ({ item }) => {
           {!ifStock
             ? 'Sold out'
             : choose
-            ? 'Choose colour'
+            ? chooseColour
+              ? 'Choose colour'
+              : 'Choose size'
             : isAddedToCart
             ? 'Adding...'
             : 'Quick add'}
