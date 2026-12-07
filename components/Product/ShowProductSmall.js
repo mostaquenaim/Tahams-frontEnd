@@ -7,11 +7,17 @@ import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { formatBDT } from '../../utils/pricing';
-import { cardPrice, needsChoice, pscsInOrder } from '../../utils/variants';
+import {
+  cardPrice,
+  needsChoice,
+  needsSizeChoice,
+  pscsInOrder,
+} from '../../utils/variants';
 import { imageUrl } from '../Storefront/StorefrontUI';
 
-// Compact product card for the home page sections. "Buy now" adds the first
-// available size and jumps straight to checkout.
+// Compact product card for the home page sections. "Buy now" jumps
+// straight to checkout when there is only one size (and colour) to buy;
+// otherwise it opens the product page to choose.
 const ShowProductSmall = ({ item }) => {
   const router = useRouter();
   const { user, backendEmail } = useContext(AuthContext);
@@ -21,9 +27,10 @@ const ShowProductSmall = ({ item }) => {
 
   const { sellingPrice, discountPercentage, ifStock, productId } = item;
   const price = cardPrice(item);
-  // several colours: pick one on the product page
-  const choose = needsChoice(item);
-  const hasDiscount = discountPercentage > 0;
+  // several colours or sizes: pick them on the product page
+  const chooseColour = needsChoice(item);
+  const choose = chooseColour || needsSizeChoice(item);
+  const hasDiscount = price.base > price.now;
   const hoverPhoto = item.productPictures?.[0];
   const detailsHref = `/products/details/${productId}`;
   const canBuy = ifStock && userInfo?.role !== 'admin';
@@ -62,6 +69,8 @@ const ShowProductSmall = ({ item }) => {
         Quantity: 1,
         colorId: item.color?.id,
         customerEmail: customEmail,
+        // only this line is checked out
+        buyNow: true,
       });
 
       if (response.status >= 200 && response.status <= 205) {
@@ -73,7 +82,12 @@ const ShowProductSmall = ({ item }) => {
       }
     } catch (error) {
       console.error('Error:', error);
-      toast.error("Couldn't start checkout. Please try again.");
+      const message = error?.response?.data?.message;
+      toast.error(
+        typeof message === 'string' && message
+          ? message
+          : "Couldn't start checkout. Please try again.",
+      );
       setBuying(false);
     }
   };
@@ -160,7 +174,9 @@ const ShowProductSmall = ({ item }) => {
           {!ifStock
             ? 'Sold out'
             : choose
-            ? 'Choose colour'
+            ? chooseColour
+              ? 'Choose colour'
+              : 'Choose size'
             : buying
             ? 'Please wait...'
             : 'Buy now'}

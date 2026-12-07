@@ -72,6 +72,33 @@ const MyCart = () => {
   const subtotal = cartSubtotal(selectedItems);
   const allSelected = cart.length > 0 && selectedItems.length === cart.length;
 
+  // Live stock of each line's colour + size (the cart listing carries its
+  // variant). Checkout adds up lines of the same size, so the warning does
+  // too: the shopper sees the problem here, not at the last step.
+  const unitsOfVariant = (variantId, lines) =>
+    lines
+      .filter((l) => l.variant?.id === variantId)
+      .reduce((n, l) => n + (Number(l.Quantity) || 0), 0);
+  const stockIssue = (item) => {
+    const v = item.variant;
+    if (!v || v.stock === undefined || v.stock === null) return null; // older line
+    if (v.retired) return 'No longer available in this size. Please remove it.';
+    const left = Number(v.stock) || 0;
+    if (left <= 0) return 'Sold out in this size. Please remove it.';
+    const lines = selectedIds.includes(item.id) ? selectedItems : [item];
+    const wanted = unitsOfVariant(v.id, lines);
+    if (wanted <= left) return null;
+    return wanted > Number(item.Quantity)
+      ? `Only ${left} left in this size, and your cart has ${wanted} of it. Please lower the quantity.`
+      : `Only ${left} left in this size. Please lower the quantity.`;
+  };
+  const blocked = selectedItems.some((item) => stockIssue(item));
+  // "+" stops at the stock (all lines of that size count)
+  const atStockLimit = (item) =>
+    item.variant?.stock !== undefined &&
+    item.variant?.stock !== null &&
+    unitsOfVariant(item.variant.id, cart) >= Number(item.variant.stock);
+
   const toggleItem = (id) =>
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id],
@@ -153,6 +180,10 @@ const MyCart = () => {
 
   const handleCheckout = () => {
     if (selectedItems.length === 0) return;
+    if (blocked) {
+      toast.error('Some items have more than is left in stock. Please fix the items marked in red.');
+      return;
+    }
 
     localStorage.setItem('selectedItems', JSON.stringify(selectedItems));
 
@@ -250,6 +281,7 @@ const MyCart = () => {
                       ? `/products/details/${item.product.productId}`
                       : null;
                     const title = item.ProductName || item.product?.name;
+                    const issue = stockIssue(item);
 
                     return (
                       <li
@@ -333,7 +365,11 @@ const MyCart = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleQuantity(item, item.Quantity + 1)}
-                                  disabled={item.Quantity >= MAX_QUANTITY || !!updatingId}
+                                  disabled={
+                                    item.Quantity >= MAX_QUANTITY ||
+                                    atStockLimit(item) ||
+                                    !!updatingId
+                                  }
                                   aria-label={`Increase quantity of ${title}`}
                                   className="px-2.5 py-1 text-base leading-none text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-300"
                                 >
@@ -341,13 +377,18 @@ const MyCart = () => {
                                 </button>
                               </div>
                               <span className="whitespace-nowrap text-gray-500">
-                                × {formatBDT(Math.ceil(unitPrice(item.product, item.variant?.priceOverride)))}
+                                × {formatBDT(unitPrice(item.product, item.variant?.priceOverride))}
                               </span>
                             </div>
                             <p className="ml-auto whitespace-nowrap text-base font-bold">
                               {formatBDT(lineTotal(item))}
                             </p>
                           </div>
+                          {issue && (
+                            <p role="alert" className="mt-2 text-xs font-medium text-red-600">
+                              {issue}
+                            </p>
+                          )}
                         </div>
                       </li>
                     );
@@ -374,13 +415,15 @@ const MyCart = () => {
                   <button
                     type="button"
                     onClick={handleCheckout}
-                    disabled={selectedItems.length === 0}
+                    disabled={selectedItems.length === 0 || blocked}
                     className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-black px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-gray-300"
                   >
                     {selectedItems.length === 0
                       ? 'Select items to checkout'
-                      : 'Checkout'}
-                    {selectedItems.length > 0 && (
+                      : blocked
+                        ? 'Fix the items marked in red'
+                        : 'Checkout'}
+                    {selectedItems.length > 0 && !blocked && (
                       <FiArrowRight className="h-4 w-4" />
                     )}
                   </button>

@@ -14,17 +14,19 @@ import useSiteSettings from '../../Hooks/useSiteSettings';
 import { FiSearch } from 'react-icons/fi';
 import { Facebook, Instagram, MessageCircle, Phone } from 'lucide-react';
 import { cardPrice } from '../../utils/variants';
+import { unitPrice } from '../../utils/pricing';
 
 const DEFAULT_PRICE_RANGE = [1, 10000];
 
-// Lowest and highest price a shopper can pay (after the product discount):
-// its sizes' prices when they differ, else the selling price.
+// Lowest and highest price a shopper can pay (exactly as charged,
+// utils/pricing.js): its sizes' prices when they differ, else the selling
+// price.
 const priceSpan = (product) => {
   const low = cardPrice(product).now;
   const to = Number(product?.priceTo);
   const high =
     product?.priceTo !== null && product?.priceTo !== undefined && Number.isFinite(to)
-      ? parseInt((to * (100 - (Number(product.discountPercentage) || 0))) / 100)
+      ? unitPrice(product, to)
       : low;
   return [low, Math.max(low, high)];
 };

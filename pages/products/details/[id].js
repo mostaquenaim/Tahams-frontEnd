@@ -1,7 +1,6 @@
 import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import {
-  FaCheckCircle,
   FaEye,
   FaSearchPlus,
   FaShoppingCart,
@@ -19,16 +18,15 @@ import { pushToDataLayer } from '../../../utils/ga4';
 import { AddToWish } from '/utils/WishFunctions';
 import { DeleteFromWish } from '/utils/WishFunctions';
 import PeopleAlsoLike from '/components/Product/PeopleAlsoLike';
-import { AnimatePresence, motion } from 'framer-motion';
 import ProductSize from '/components/Product/ProductSize';
 import { FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus } from 'react-icons/fi';
-import { basePrice, formatBDT } from '../../../utils/pricing';
+import { formatBDT, shownPrice, unitPrice } from '../../../utils/pricing';
 import {
   colourStock,
-  defaultOption,
   galleryPhotos,
   firstPhotoOf,
-  keepOrDefault,
+  keepOrNone,
+  onlyOption,
   productColours,
   sellableTypes,
   sizeOptions,
@@ -70,8 +68,8 @@ const Product = ({ product }) => {
   const [pending, setPending] = useState(false);
   const [wishId, setWishId] = useState(-1);
   const [customEmail, setCustomEmail] = useState('');
-  const [showDiscountSuccess, setShowDiscountSuccess] = useState(false);
-  const [discountEligible, setDiscountEligible] = useState(false);
+  // Ref on the size picker: "Add to cart" without a size scrolls to it.
+  const sizeRef = useRef(null);
 
   const router = useRouter();
   const axiosPublic = useAxiosPublic();
@@ -88,12 +86,7 @@ const Product = ({ product }) => {
         product.pscs?.[0]?.category?.category?.category?.name || 'N/A',
       main_category: product.pscs?.[0]?.category?.category?.name || 'N/A',
       sub_category: product.pscs?.[0]?.category?.name || 'N/A',
-      item_price:
-        parseInt(
-          product.sellingPrice -
-            (product.sellingPrice * product.discountPercentage) / 100 +
-            (product.sellingPrice * product.vatPercentage) / 100,
-        ) * quantity || 0,
+      item_price: unitPrice(product) * quantity || 0,
       total_views: product.totalViews || 0,
       discount_percent: product.discountPercentage || 0,
       currency: 'BDT',
@@ -143,9 +136,10 @@ const Product = ({ product }) => {
     checkIfWished(product.id, customEmail);
   }, [product, userInfo, customEmail]);
 
-  // Default choice, once per product: first type, first colour with stock,
-  // first size in stock. (Not on login changes: that would undo the
-  // shopper's choice.)
+  // Default choice, once per product: first type, first colour with stock.
+  // No size unless there is only one: the shopper must pick it (a
+  // preselected S got added on phones before the sizes were even seen).
+  // (Not on login changes: that would undo the shopper's choice.)
   useEffect(() => {
     const types = sellableTypes(product);
     if (types.length === 0) return;
@@ -155,7 +149,7 @@ const Product = ({ product }) => {
     const type = typeWithMostInStock(product, colour, types);
     setSelectedCategory(type.id);
     setSelectedColourId(colour?.id ?? null);
-    setSelectedSize(defaultOption(sizeOptions(product, colour, type.id))?.name);
+    setSelectedSize(onlyOption(sizeOptions(product, colour, type.id))?.name ?? '');
     setQuantity(1);
   }, [product]);
 
@@ -228,10 +222,21 @@ const Product = ({ product }) => {
   const options = selectedCategory
     ? sizeOptions(product, selectedColour, selectedCategory)
     : [];
-  const selectedOption =
-    options.find((o) => o.name === (selectedSize ?? null)) || null;
-  // the size's own price if it has one, else the product's
-  const listPrice = basePrice(product, selectedOption?.price);
+  const selectedOption = selectedSize
+    ? options.find((o) => o.name === selectedSize) || null
+    : // a size-less product's one option has no name
+      options.length === 1 && options[0].name == null
+      ? options[0]
+      : null;
+  // What one piece costs, exactly as cart and checkout charge it
+  // (utils/pricing.js): the size's own price if it has one, else the
+  // product's. Before a size is picked, the lowest size price.
+  const priceOverride =
+    selectedOption?.price ??
+    (product.priceFrom != null && product.priceFrom !== product.priceTo
+      ? product.priceFrom
+      : null);
+  const price = shownPrice(product, priceOverride);
   const pricedBySize =
     product.priceFrom != null && product.priceFrom !== product.priceTo;
 
@@ -271,7 +276,7 @@ const Product = ({ product }) => {
     setSelectedCategory(categoryId);
     // keep the size if this type sells it in this colour
     const opts = sizeOptions(product, selectedColour, categoryId);
-    setSelectedSize(keepOrDefault(opts, selectedSize)?.name);
+    setSelectedSize(keepOrNone(opts, selectedSize)?.name ?? '');
     setQuantity(1);
   };
 
@@ -280,7 +285,7 @@ const Product = ({ product }) => {
     const colour = colours.find((c) => c.id === colourId) || null;
     setSelectedColourId(colourId);
     const opts = sizeOptions(product, colour, selectedCategory);
-    setSelectedSize(keepOrDefault(opts, selectedSize)?.name);
+    setSelectedSize(keepOrNone(opts, selectedSize)?.name ?? '');
     setQuantity(1);
     if (!fromPhoto) {
       // to this colour's photos; a colour without its own stays put
@@ -304,6 +309,8 @@ const Product = ({ product }) => {
   const cannotAdd = () => {
     if (!selectedOption) {
       toast.error('Please choose a size.', { id: 'choose-size' });
+      // on phones the sizes may be off screen (sticky buttons)
+      sizeRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       return true;
     }
     if (!(selectedOption.stock > 0)) {
@@ -360,12 +367,6 @@ const Product = ({ product }) => {
       return;
     } else {
       setIsAddedToCart(true);
-
-      if (quantity >= 3) {
-        setDiscountEligible(true);
-        setShowDiscountSuccess(true);
-        setTimeout(() => setShowDiscountSuccess(false), 3000);
-      }
 
       // Use guest customer info for cart addition
       try {
@@ -447,6 +448,9 @@ const Product = ({ product }) => {
           Quantity: quantity,
           colorId: selectedColour?.colorId ?? color?.id,
           customerEmail: customEmail,
+          // only this line is checked out: the cart's other lines of the
+          // same size don't count against the stock
+          buyNow: true,
         });
 
         if (response.status >= 200 && response.status <= 205) {
@@ -471,30 +475,10 @@ const Product = ({ product }) => {
     }
   };
 
-  useEffect(() => {
-    setDiscountEligible(quantity >= 2);
-  }, [quantity]);
-
-  // Add this component near your price display
-  const DiscountBadge = () => (
-    <div className="mb-4 p-3 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700">
-      <p className="font-bold">🎉 Special Offer!</p>
-      <p>Buy 3 products and get 5% discount on your entire order!</p>
-      {discountEligible && (
-        <p className="text-green-600 font-semibold mt-1">
-          You qualify for the discount! ({3 - quantity} more to add)
-        </p>
-      )}
-    </div>
-  );
-
   const isCouples =
     product.pscs[0].category.category.category.name == 'Couples';
   const isAdmin = userInfo && userInfo.role == 'admin';
-  const hasDiscount = discountPercentage > 0;
-  const finalPrice = hasDiscount
-    ? parseInt((listPrice * (100 - discountPercentage)) / 100)
-    : listPrice;
+  const hasDiscount = discountPercentage > 0 && price.before > price.now;
   const seriesName = product.pscs[0].category.category.category.name;
   const canBuy = ifStock && !isAdmin;
 
@@ -644,15 +628,20 @@ const Product = ({ product }) => {
             {/* price  */}
             <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-3xl font-bold text-gray-900">
-                {formatBDT(finalPrice)}
+                {pricedBySize && !selectedOption && (
+                  <span className="mr-1 text-base font-normal text-gray-500">
+                    from
+                  </span>
+                )}
+                {formatBDT(price.now)}
               </span>
               {hasDiscount && (
                 <>
                   <span className="text-base text-gray-400 line-through">
-                    {formatBDT(listPrice)}
+                    {formatBDT(price.before)}
                   </span>
                   <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">
-                    Save {formatBDT(listPrice - finalPrice)}
+                    Save {formatBDT(price.before - price.now)}
                   </span>
                 </>
               )}
@@ -662,14 +651,10 @@ const Product = ({ product }) => {
                 Price depends on the size.
               </p>
             )}
-            {vatPercentage > 0 && (
-              // VAT is charged on the full selling price, not the discounted
-              // one (see utils/pricing.js), so "+5%" of the price above would
-              // under-state it. Show the amount itself.
+            {price.vat > 0 && (
+              // The price above is what is charged; VAT is part of it.
               <p className="mt-1 text-xs text-gray-500">
-                + {formatBDT(Math.ceil((listPrice * vatPercentage) / 100))}{' '}
-                VAT ({vatPercentage}% of {formatBDT(listPrice)}) added at
-                checkout
+                Includes {formatBDT(price.vat)} VAT ({vatPercentage}%)
               </p>
             )}
 
@@ -789,6 +774,7 @@ const Product = ({ product }) => {
               )}
 
               {/* Size Selection */}
+              <div ref={sizeRef} className="scroll-mt-48" />
               <ProductSize
                 options={options}
                 isCouples={isCouples}
@@ -912,11 +898,16 @@ const Product = ({ product }) => {
         <div className="mx-auto flex max-w-xl items-center gap-2">
           <div className="mr-1 shrink-0">
             <p className="text-base font-bold leading-tight text-gray-900">
-              {formatBDT(finalPrice)}
+              {pricedBySize && !selectedOption && (
+                <span className="mr-0.5 text-xs font-normal text-gray-500">
+                  from
+                </span>
+              )}
+              {formatBDT(price.now)}
             </p>
             {hasDiscount && (
               <p className="text-xs text-gray-400 line-through">
-                {formatBDT(listPrice)}
+                {formatBDT(price.before)}
               </p>
             )}
           </div>
@@ -946,23 +937,6 @@ const Product = ({ product }) => {
       {/* Shown after a successful add (here or a quick add below) */}
       <AddedToCartBar raised />
 
-      {/* Success Animation */}
-      <AnimatePresence>
-        {showDiscountSuccess && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="fixed bottom-44 right-4 z-50 flex items-center gap-2 rounded-xl bg-green-600 p-4 text-white shadow-xl sm:right-10 lg:bottom-20"
-          >
-            <FaCheckCircle className="text-2xl" />
-            <div>
-              <p className="font-bold">Discount Applied!</p>
-              <p className="text-sm">5% discount added to your order</p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

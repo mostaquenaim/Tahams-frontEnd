@@ -431,9 +431,41 @@ const CONTROL =
 const CONTROL_HEIGHTS = { sm: 'h-8', md: 'h-9' };
 
 // Native onChange (receives the event), like a plain <input>.
-export function Input({ size = 'md', className, ...props }) {
+// Characters a number box accepts while typing: digits, a decimal point
+// when `step` has decimals, a minus sign when `min` is below 0.
+const numberPattern = ({ step, min }) => {
+  const decimal = step != null && String(step).includes('.');
+  const negative = min != null && Number(min) < 0;
+  return new RegExp(`^${negative ? '-?' : ''}\\d*${decimal ? '(\\.\\d*)?' : ''}$`);
+};
+
+// type="number" is drawn as a plain text box that only takes digits: no
+// up/down arrows, and the mouse wheel or arrow keys can't change it (a
+// scroll over a price box used to lower prices by a taka unnoticed). Phones
+// still get the number keypad. The value stays a string, as before; forms
+// check the range themselves (min/max/step are kept only to pick the
+// keypad and the allowed characters).
+export function Input({ size = 'md', className, type, ...props }) {
+  if (type === 'number') {
+    const { step, min, max, inputMode, onChange, ...rest } = props;
+    const allowed = numberPattern({ step, min });
+    const decimal = step != null && String(step).includes('.');
+    return (
+      <input
+        type="text"
+        inputMode={inputMode || (decimal ? 'decimal' : 'numeric')}
+        autoComplete="off"
+        className={cx(CONTROL, CONTROL_HEIGHTS[size], 'tabular-nums', className)}
+        {...rest}
+        onChange={(e) => {
+          if (allowed.test(e.target.value)) onChange?.(e);
+        }}
+      />
+    );
+  }
   return (
     <input
+      type={type}
       className={cx(CONTROL, CONTROL_HEIGHTS[size], className)}
       {...props}
     />

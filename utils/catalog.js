@@ -118,6 +118,9 @@ export const toCardProduct = (product) => ({
   name: product.name,
   sellingPrice: product.sellingPrice,
   discountPercentage: product.discountPercentage,
+  // part of the price shown (utils/pricing.js): without it a card with VAT
+  // showed less than the cart charges
+  vatPercentage: product.vatPercentage ?? 0,
   ifStock: product.ifStock,
   // the card's "from ৳X" price and "Choose colour" button (utils/variants.js)
   colourCount: product.colourCount ?? 1,
