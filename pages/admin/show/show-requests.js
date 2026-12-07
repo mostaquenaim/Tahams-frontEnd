@@ -8,6 +8,8 @@ import {
   FiEye,
   FiInbox,
   FiRotateCcw,
+  FiX,
+  FiXCircle,
 } from 'react-icons/fi';
 import { useQueryClient } from '@tanstack/react-query';
 import useAxiosSecure from '../../../Hooks/useAxiosSecure';
@@ -34,6 +36,8 @@ import {
   TableCard,
   TableEmpty,
   Td,
+  Textarea,
+  Field,
   Th,
   Tr,
 } from '../../../components/Admin';
@@ -43,11 +47,32 @@ import {
 const customerName = (request) =>
   request?.cart?.history?.fullName || request?.cart?.customer?.name || '';
 
+// pending -> approved (items taken off, stock back) or rejected (nothing
+// changes on the order). Decided by the backend; both are final.
+const statusOf = (request) =>
+  request?.isApproved ? 'approved' : request?.rejectedAt ? 'rejected' : 'pending';
+
+const STATUS_BADGE = {
+  pending: { tone: 'warning', label: 'Pending' },
+  approved: { tone: 'success', label: 'Approved' },
+  rejected: { tone: 'danger', label: 'Rejected' },
+};
+
+const NOTE_MAX = 500;
+
+const serverMessage = (error, fallback) => {
+  const m = error?.response?.data?.message;
+  return typeof m === 'string' ? m : Array.isArray(m) ? m.join(' ') : fallback;
+};
+
 const ShowRequests = () => {
   const [requests, refetch, isPending] = useRequests();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [approving, setApproving] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectNote, setRejectNote] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
   const { can } = useAdminAccess();
@@ -65,12 +90,11 @@ const ShowRequests = () => {
       customerName(request).toLowerCase().includes(term) ||
       (request.cart?.ProductName || '').toLowerCase().includes(term) ||
       (request.reason || '').toLowerCase().includes(term) ||
+      (request.rejectNote || '').toLowerCase().includes(term) ||
       String(request.id).includes(searchTerm);
 
     const matchesStatus =
-      statusFilter === 'all' ||
-      (statusFilter === 'approved' && request.isApproved) ||
-      (statusFilter === 'pending' && !request.isApproved);
+      statusFilter === 'all' || statusOf(request) === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
@@ -110,7 +134,9 @@ const ShowRequests = () => {
   const currentItems = sortedRequests.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(sortedRequests.length / itemsPerPage);
 
-  const pendingCount = requests.filter(r => !r.isApproved).length;
+  const pendingCount = requests.filter(r => statusOf(r) === 'pending').length;
+  const approvedCount = requests.filter(r => statusOf(r) === 'approved').length;
+  const rejectedCount = requests.filter(r => statusOf(r) === 'rejected').length;
 
   const handleSort = (key) => {
     let direction = 'ascending';
@@ -189,6 +215,41 @@ const ShowRequests = () => {
     }
   };
 
+  const openReject = (request) => {
+    setRejectTarget(request);
+    setRejectNote('');
+  };
+
+  const closeReject = () => {
+    if (rejecting) return;
+    setRejectTarget(null);
+  };
+
+  const confirmReject = async () => {
+    setRejecting(true);
+    try {
+      await axiosSecure.patch('/admin/reject-request', {
+        id: Number(rejectTarget.id),
+        note: rejectNote.trim(),
+      });
+      toast.success('Request rejected. Nothing on the order was changed.', {
+        position: 'top-right',
+      });
+      setRejectTarget(null);
+    } catch (error) {
+      // e.g. 409 "This request is already approved..."
+      toast.error(serverMessage(error, 'Could not reject the request. Please try again.'), {
+        position: 'top-right',
+        duration: 6000,
+      });
+    } finally {
+      setRejecting(false);
+      // Refresh either way: on a 409 the list was out of date.
+      refetch();
+      refreshAdminBadges(queryClient);
+    }
+  };
+
   const handleDetails = (req) => {
     router.push(`/admin/show/show-order-details/${req.cart.history.id}`);
   };
@@ -209,10 +270,10 @@ const ShowRequests = () => {
     <AdminPage title="Cancel & return requests">
       <PageHeader
         title="Cancel & return requests"
-        description="Review and approve cancellation and return requests from customers."
+        description="Review cancellation and return requests from customers, then approve or reject them."
       />
 
-      <StatGrid cols={3}>
+      <StatGrid cols={4}>
         <StatCard
           label="Total requests"
           value={requests.length.toLocaleString()}
@@ -226,9 +287,15 @@ const ShowRequests = () => {
         />
         <StatCard
           label="Approved"
-          value={(requests.length - pendingCount).toLocaleString()}
+          value={approvedCount.toLocaleString()}
           icon={<FiCheckCircle />}
           tone="success"
+        />
+        <StatCard
+          label="Rejected"
+          value={rejectedCount.toLocaleString()}
+          icon={<FiXCircle />}
+          tone="danger"
         />
       </StatGrid>
 
@@ -255,6 +322,7 @@ const ShowRequests = () => {
               <option value="all">All statuses</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
             </Select>
           </>
         }
@@ -312,8 +380,8 @@ const ShowRequests = () => {
                     {request.quantity}
                   </Td>
                   <Td nowrap>
-                    <Badge tone={request.isApproved ? 'success' : 'warning'} dot>
-                      {request.isApproved ? 'Approved' : 'Pending'}
+                    <Badge tone={STATUS_BADGE[statusOf(request)].tone} dot>
+                      {STATUS_BADGE[statusOf(request)].label}
                     </Badge>
                     {request.isApproved && request.amountRemoved > 0 && (
                       <span className="ml-2 text-xs tabular-nums text-gray-500">
@@ -325,17 +393,35 @@ const ShowRequests = () => {
                     <p className="max-w-xs truncate text-gray-600" title={request.reason}>
                       {request.reason}
                     </p>
+                    {request.rejectNote && (
+                      <p
+                        className="max-w-xs truncate text-xs text-red-600"
+                        title={request.rejectNote}
+                      >
+                        Rejected: {request.rejectNote}
+                      </p>
+                    )}
                   </Td>
                   <Td nowrap align="right">
                     <div className="flex items-center justify-end gap-1">
-                      {!request.isApproved && can(P.RETURNS_PROCESS) && (
-                        <Button
-                          size="sm"
-                          icon={<FiCheck />}
-                          onClick={() => handleApproveClick(request)}
-                        >
-                          Approve
-                        </Button>
+                      {statusOf(request) === 'pending' && can(P.RETURNS_PROCESS) && (
+                        <>
+                          <Button
+                            size="sm"
+                            icon={<FiCheck />}
+                            onClick={() => handleApproveClick(request)}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost-danger"
+                            icon={<FiX />}
+                            onClick={() => openReject(request)}
+                          >
+                            Reject
+                          </Button>
+                        </>
                       )}
                       {can(P.ORDERS_VIEW) && (
                         <IconButton
@@ -383,6 +469,64 @@ const ShowRequests = () => {
               {selectedRequest.cart.ProductName}
             </dd>
           </dl>
+        )}
+      </Modal>
+
+      {/* Reject Modal */}
+      <Modal
+        open={!!rejectTarget}
+        onClose={closeReject}
+        icon={<FiXCircle />}
+        tone="danger"
+        title="Reject this request?"
+        description="Nothing on the order changes: the items, the total and the stock stay as they are. A rejected request can't be approved later; the customer can send a new request."
+        footer={
+          <>
+            <Button onClick={closeReject} disabled={rejecting}>
+              Cancel
+            </Button>
+            <Button variant="danger" loading={rejecting} onClick={confirmReject}>
+              Reject request
+            </Button>
+          </>
+        }
+      >
+        {rejectTarget && (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-2 rounded-lg bg-gray-50 p-4 text-sm">
+              <dt className="text-gray-500">Request</dt>
+              <dd className="font-medium text-gray-900">#{rejectTarget.id}</dd>
+              <dt className="text-gray-500">Customer</dt>
+              <dd className="font-medium text-gray-900">
+                {customerName(rejectTarget) || '—'}
+              </dd>
+              <dt className="text-gray-500">Product</dt>
+              <dd className="font-medium text-gray-900">
+                {rejectTarget.cart?.ProductName} × {rejectTarget.quantity}
+              </dd>
+              {rejectTarget.reason && (
+                <>
+                  <dt className="text-gray-500">Reason</dt>
+                  <dd className="text-gray-700">{rejectTarget.reason}</dd>
+                </>
+              )}
+            </dl>
+            <Field
+              label="Why it's rejected"
+              htmlFor="reject-note"
+              optional
+              hint={`For your team, shown on this page. ${rejectNote.length}/${NOTE_MAX}`}
+            >
+              <Textarea
+                id="reject-note"
+                rows={3}
+                maxLength={NOTE_MAX}
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value)}
+                placeholder="e.g. Duplicate of request #33"
+              />
+            </Field>
+          </div>
         )}
       </Modal>
     </AdminPage>
