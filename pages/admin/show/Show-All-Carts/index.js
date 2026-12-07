@@ -295,6 +295,9 @@ const ShowAllCarts = () => {
                     <Badge>
                       {item.size || item.maleSize || item.femaleSize || 'N/A'}
                     </Badge>
+                    {item.colorName && (
+                      <p className="mt-1 text-xs text-gray-500">{item.colorName}</p>
+                    )}
                   </Td>
                   <Td
                     nowrap

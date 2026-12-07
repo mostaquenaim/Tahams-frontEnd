@@ -576,7 +576,13 @@ const OrdersPanel = ({ data, tabs, active }) => {
           <Td key={key} className="min-w-[14rem] max-w-sm">
             <div className="flex flex-wrap gap-1">
               {group.orders.map((order, idx) => {
-                const name = order.product?.name || 'Unavailable product';
+                // colour and size tell two lines of one product apart
+                const detail = [order.colorName, order.size]
+                  .filter(Boolean)
+                  .join(' ');
+                const name =
+                  (order.product?.name || 'Unavailable product') +
+                  (detail ? ` · ${detail}` : '');
                 return (
                   <Link
                     key={idx}

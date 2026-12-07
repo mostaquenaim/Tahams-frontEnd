@@ -22,7 +22,18 @@ import PeopleAlsoLike from '/components/Product/PeopleAlsoLike';
 import { AnimatePresence, motion } from 'framer-motion';
 import ProductSize from '/components/Product/ProductSize';
 import { FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus } from 'react-icons/fi';
-import { formatBDT } from '../../../utils/pricing';
+import { basePrice, formatBDT } from '../../../utils/pricing';
+import {
+  colourStock,
+  defaultOption,
+  galleryFiles,
+  keepOrDefault,
+  productColours,
+  sellableTypes,
+  sizeOptions,
+  typeLabel,
+  typeWithMostInStock,
+} from '../../../utils/variants';
 import { MAX_LINE_QUANTITY } from '../../../utils/cartLimits';
 import { apiGet } from '../../../utils/staticFetch';
 import AddedToCartBar from '/components/Cart/AddedToCartBar';
@@ -46,6 +57,9 @@ const Product = ({ product }) => {
   const [selectedMaleSize, setSelectedMaleSize] = useState('');
   const [selectedFemaleSize, setSelectedFemaleSize] = useState('');
   const [selectedCategory, setSelectedCategory] = useState();
+  // product_color id of the colour picked (see utils/variants.js)
+  const [selectedColourId, setSelectedColourId] = useState(null);
+  const [mainSwiper, setMainSwiper] = useState(null);
   const [selectedImage, setSelectedImage] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [isAddedToCart, setIsAddedToCart] = useState(false);
@@ -126,20 +140,34 @@ const Product = ({ product }) => {
     window.scrollTo(0, 100);
 
     checkIfWished(product.id, customEmail);
-
-    // Set default selected category and size
-    if (product.pscs.length > 0) {
-      setSelectedCategory(product.pscs[0].category.id);
-      setSelectedSize(product.pscs[0].size?.name);
-    }
   }, [product, userInfo, customEmail]);
+
+  // Default choice, once per product: first type, first colour with stock,
+  // first size in stock. (Not on login changes: that would undo the
+  // shopper's choice.)
+  useEffect(() => {
+    const types = sellableTypes(product);
+    if (types.length === 0) return;
+    const colours = productColours(product);
+    const colour =
+      colours.find((c) => colourStock(c) > 0) || colours[0] || null;
+    const type = typeWithMostInStock(product, colour, types);
+    setSelectedCategory(type.id);
+    setSelectedColourId(colour?.id ?? null);
+    setSelectedSize(defaultOption(sizeOptions(product, colour, type.id))?.name);
+    setQuantity(1);
+  }, [product]);
 
   // default category id
   useEffect(() => {
     const defaultCategoryId = parseInt(
       localStorage.getItem('defaultCategoryId'),
     );
-    if (defaultCategoryId) {
+    // only a type this product is listed in
+    if (
+      defaultCategoryId &&
+      sellableTypes(product).some((t) => t.id === defaultCategoryId)
+    ) {
       handleCategoryChange(defaultCategoryId);
     }
   }, [loading]);
@@ -192,23 +220,27 @@ const Product = ({ product }) => {
     color,
   } = product;
 
-  const images = [
-    `${process.env.NEXT_PUBLIC_API}/admin/getimage/${filename}`,
-    ...(product.productPictures?.map(
-      (pp) => `${process.env.NEXT_PUBLIC_API}/admin/getimage/${pp.filename}`,
-    ) || []),
-  ];
+  // Colour, size and price picked (utils/variants.js).
+  const colours = productColours(product);
+  const selectedColour =
+    colours.find((c) => c.id === selectedColourId) || colours[0] || null;
+  const options = selectedCategory
+    ? sizeOptions(product, selectedColour, selectedCategory)
+    : [];
+  const selectedOption =
+    options.find((o) => o.name === (selectedSize ?? null)) || null;
+  // the size's own price if it has one, else the product's
+  const listPrice = basePrice(product, selectedOption?.price);
+  const pricedBySize =
+    product.priceFrom != null && product.priceFrom !== product.priceTo;
+
+  // The colour's own photos if it has any, else the product's.
+  const images = galleryFiles(product, selectedColour).map(
+    (f) => `${process.env.NEXT_PUBLIC_API}/admin/getimage/${f}`,
+  );
   const displayImages = images.slice(0, 6);
 
-  const uniqueCategories = [
-    ...new Map(product.pscs.map((p) => [p.category.id, p.category])).values(),
-  ];
-
-  const filteredSizes = selectedCategory
-    ? product.pscs
-        .filter((p) => p.category.id === selectedCategory && p.quantity > 0)
-        .map((p) => p.size)
-    : [];
+  const uniqueCategories = sellableTypes(product);
 
   // add to wish
   const addToWishlist = async () => {
@@ -233,12 +265,35 @@ const Product = ({ product }) => {
   };
 
   const handleCategoryChange = (categoryId) => {
-    // console.log(categoryId, 'catid');
     setSelectedCategory(categoryId);
-    const firstSize = product.pscs.find((p) => p.category.id == categoryId)
-      ?.size?.name;
-    setSelectedSize(firstSize);
+    // keep the size if this type sells it in this colour
+    const opts = sizeOptions(product, selectedColour, categoryId);
+    setSelectedSize(keepOrDefault(opts, selectedSize)?.name);
     setQuantity(1);
+  };
+
+  const handleColourChange = (colourId) => {
+    const colour = colours.find((c) => c.id === colourId) || null;
+    setSelectedColourId(colourId);
+    const opts = sizeOptions(product, colour, selectedCategory);
+    setSelectedSize(keepOrDefault(opts, selectedSize)?.name);
+    setQuantity(1);
+    mainSwiper?.slideTo?.(0);
+  };
+
+  // Nothing to add: no size picked, or it is sold out. Tells the shopper.
+  const cannotAdd = () => {
+    if (!selectedOption) {
+      toast.error('Please choose a size.', { id: 'choose-size' });
+      return true;
+    }
+    if (!(selectedOption.stock > 0)) {
+      toast.error('Sorry, this size is sold out in this colour.', {
+        id: 'choose-size',
+      });
+      return true;
+    }
+    return false;
   };
 
   const handleQuantityDecrease = () => {
@@ -248,27 +303,27 @@ const Product = ({ product }) => {
   };
 
   const handleQuantityIncrease = () => {
-    product.pscs.map((item) => {
-      if (
-        item.category.id === selectedCategory &&
-        item.size?.name === selectedSize
-      ) {
-        if (quantity >= item.quantity) {
-          // Fixed id: tapping + repeatedly replaces the toast instead of
-          // stacking copies of it.
-          toast.error(
-            `No more stock available. Only ${item.quantity} left in size ${selectedSize}.`,
-            { id: 'stock-limit' },
-          );
-        } else if (quantity >= MAX_LINE_QUANTITY) {
-          toast.error(`You can order up to ${MAX_LINE_QUANTITY} of this item at a time.`, {
-            id: 'stock-limit',
-          });
-        } else {
-          setQuantity(quantity + 1);
-        }
-      }
-    });
+    if (!selectedOption) {
+      toast.error('Please choose a size.', { id: 'stock-limit' });
+      return;
+    }
+    const left = selectedOption.stock;
+    if (quantity >= left) {
+      // Fixed id: tapping + repeatedly replaces the toast instead of
+      // stacking copies of it.
+      toast.error(
+        `No more stock available. Only ${left} left${
+          selectedOption.name ? ` in size ${selectedOption.name}` : ''
+        }.`,
+        { id: 'stock-limit' },
+      );
+    } else if (quantity >= MAX_LINE_QUANTITY) {
+      toast.error(`You can order up to ${MAX_LINE_QUANTITY} of this item at a time.`, {
+        id: 'stock-limit',
+      });
+    } else {
+      setQuantity(quantity + 1);
+    }
   };
 
   // cart add handling
@@ -282,6 +337,8 @@ const Product = ({ product }) => {
       (!selectedFemaleSize || !selectedSize)
     ) {
       toast.error('You have to select a size for each');
+    } else if (cannotAdd()) {
+      return;
     } else {
       setIsAddedToCart(true);
 
@@ -296,12 +353,15 @@ const Product = ({ product }) => {
         // Make a POST request to the backend endpoint for adding to the cart
         const response = await axiosPublic.post('/admin/add-to-cart', {
           productId: product?.productId,
+          // the colour + size picked; category/size/colorId too, for an
+          // older backend
+          variantId: selectedOption.variantId,
           category: selectedCategory,
           size: selectedSize,
           maleSize: selectedMaleSize,
           femaleSize: selectedFemaleSize,
           Quantity: quantity,
-          colorId: color?.id,
+          colorId: selectedColour?.colorId ?? color?.id,
           customerEmail: customEmail, // Use guest email
         });
 
@@ -323,7 +383,10 @@ const Product = ({ product }) => {
         }
       } catch (error) {
         console.error('Error:', error);
-        toast.error('An error occurred while adding to the cart');
+        toast.error(
+          error?.response?.data?.message ||
+            'An error occurred while adding to the cart',
+        );
       } finally {
         // Set a timer to reset the state after 700 milliseconds
         setTimeout(() => {
@@ -350,17 +413,20 @@ const Product = ({ product }) => {
     ) {
       // Ensure sizes are selected for couples' products
       toast.error('You have to select a size for each');
+    } else if (cannotAdd()) {
+      return;
     } else {
       try {
         // Add product to the cart for the logged-in user
         const response = await axiosPublic.post('/admin/add-to-cart', {
           productId: product?.productId,
+          variantId: selectedOption.variantId,
           category: selectedCategory,
           size: selectedSize,
           maleSize: selectedMaleSize,
           femaleSize: selectedFemaleSize,
           Quantity: quantity,
-          colorId: color?.id,
+          colorId: selectedColour?.colorId ?? color?.id,
           customerEmail: customEmail,
         });
 
@@ -379,7 +445,9 @@ const Product = ({ product }) => {
         }
       } catch (error) {
         console.error('Error:', error);
-        toast.error('An error occurred while buying');
+        toast.error(
+          error?.response?.data?.message || 'An error occurred while buying',
+        );
       }
     }
   };
@@ -406,8 +474,8 @@ const Product = ({ product }) => {
   const isAdmin = userInfo && userInfo.role == 'admin';
   const hasDiscount = discountPercentage > 0;
   const finalPrice = hasDiscount
-    ? parseInt((sellingPrice * (100 - discountPercentage)) / 100)
-    : sellingPrice;
+    ? parseInt((listPrice * (100 - discountPercentage)) / 100)
+    : listPrice;
   const seriesName = product.pscs[0].category.category.category.name;
   const canBuy = ifStock && !isAdmin;
 
@@ -442,6 +510,7 @@ const Product = ({ product }) => {
                 </span>
               )}
               <Swiper
+                onSwiper={setMainSwiper}
                 modules={[Zoom, Thumbs]}
                 zoom={{ maxRatio: 8 }}
                 thumbs={{
@@ -560,21 +629,26 @@ const Product = ({ product }) => {
               {hasDiscount && (
                 <>
                   <span className="text-base text-gray-400 line-through">
-                    {formatBDT(sellingPrice)}
+                    {formatBDT(listPrice)}
                   </span>
                   <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">
-                    Save {formatBDT(sellingPrice - finalPrice)}
+                    Save {formatBDT(listPrice - finalPrice)}
                   </span>
                 </>
               )}
             </div>
+            {pricedBySize && (
+              <p className="mt-1 text-xs text-gray-500">
+                Price depends on the size.
+              </p>
+            )}
             {vatPercentage > 0 && (
               // VAT is charged on the full selling price, not the discounted
               // one (see utils/pricing.js), so "+5%" of the price above would
               // under-state it. Show the amount itself.
               <p className="mt-1 text-xs text-gray-500">
-                + {formatBDT(Math.ceil((sellingPrice * vatPercentage) / 100))}{' '}
-                VAT ({vatPercentage}% of {formatBDT(sellingPrice)}) added at
+                + {formatBDT(Math.ceil((listPrice * vatPercentage) / 100))}{' '}
+                VAT ({vatPercentage}% of {formatBDT(listPrice)}) added at
                 checkout
               </p>
             )}
@@ -611,8 +685,51 @@ const Product = ({ product }) => {
             )}
 
             <div className="mt-6 space-y-5 border-t border-gray-100 pt-6">
-              {/* Color Information */}
-              {color && (
+              {/* Colour: swatches when it comes in several */}
+              {colours.length > 1 ? (
+                <div>
+                  <p className="mb-2 text-sm font-medium text-gray-700">
+                    Colour:{' '}
+                    <span className="font-normal text-gray-900">
+                      {selectedColour?.name}
+                    </span>
+                  </p>
+                  <div
+                    className="flex flex-wrap gap-2.5"
+                    role="radiogroup"
+                    aria-label="Colour"
+                  >
+                    {colours.map((c) => {
+                      const active = c.id === selectedColour?.id;
+                      const soldOut = colourStock(c) <= 0;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          title={`${c.name || 'Colour'}${soldOut ? ' (sold out)' : ''}`}
+                          onClick={() => handleColourChange(c.id)}
+                          className={`relative h-9 w-9 rounded-full border-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 ${
+                            active
+                              ? 'border-white ring-2 ring-black ring-offset-1'
+                              : 'border-gray-200 hover:border-gray-500'
+                          } ${soldOut ? 'opacity-40' : ''}`}
+                          style={{ backgroundColor: c.colorCode || '#fff' }}
+                        >
+                          <span className="sr-only">{c.name}</span>
+                          {soldOut && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-1/2 top-1/2 h-px w-9 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-gray-700"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : color && (
                 <div className="flex items-center gap-3">
                   <p className="text-sm font-medium text-gray-700">Color</p>
                   <span className="inline-flex items-center gap-2 rounded-full border border-gray-200 py-1 pl-1 pr-3 text-sm text-gray-700">
@@ -644,11 +761,7 @@ const Product = ({ product }) => {
                   >
                     {uniqueCategories.map((category) => (
                       <option key={category.id} value={category.id}>
-                        {category.category.category.name}
-                        {category.category.category.isGenderVaried &&
-                          (category.category.category.isForMen
-                            ? ', Men'
-                            : ', Women')}
+                        {typeLabel(category, uniqueCategories)}
                       </option>
                     ))}
                   </select>
@@ -657,8 +770,8 @@ const Product = ({ product }) => {
 
               {/* Size Selection */}
               <ProductSize
-                selectedCategory={selectedCategory}
-                product={product}
+                options={options}
+                isCouples={isCouples}
                 selectedSize={selectedSize}
                 handleSizeChange={handleSizeChange}
                 selectedFemaleSize={selectedFemaleSize}
@@ -783,7 +896,7 @@ const Product = ({ product }) => {
             </p>
             {hasDiscount && (
               <p className="text-xs text-gray-400 line-through">
-                {formatBDT(sellingPrice)}
+                {formatBDT(listPrice)}
               </p>
             )}
           </div>
@@ -861,7 +974,13 @@ export async function getStaticProps({ params }) {
   }
 
   // The backend answers an unknown product with an empty body.
-  if (!product || typeof product !== 'object' || !product.pscs) {
+  // A product listed nowhere (no product type) has no page.
+  if (
+    !product ||
+    typeof product !== 'object' ||
+    !Array.isArray(product.pscs) ||
+    product.pscs.length === 0
+  ) {
     return { notFound: true, revalidate: PRODUCT_REVALIDATE_SECONDS };
   }
 

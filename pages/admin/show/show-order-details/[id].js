@@ -381,6 +381,9 @@ const ShowOrderDetails = () => {
                               </p>
                             )}
                             <div className="mt-2 flex flex-wrap gap-1.5">
+                              {order.colorName && (
+                                <Badge>Colour: {order.colorName}</Badge>
+                              )}
                               <Badge>
                                 {isCouples ? 'Male size' : 'Size'}: {order.size}
                               </Badge>
