@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useState } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import {
   FaCheckCircle,
@@ -26,7 +26,8 @@ import { basePrice, formatBDT } from '../../../utils/pricing';
 import {
   colourStock,
   defaultOption,
-  galleryFiles,
+  galleryPhotos,
+  firstPhotoOf,
   keepOrDefault,
   productColours,
   sellableTypes,
@@ -234,11 +235,13 @@ const Product = ({ product }) => {
   const pricedBySize =
     product.priceFrom != null && product.priceFrom !== product.priceTo;
 
-  // The colour's own photos if it has any, else the product's.
-  const images = galleryFiles(product, selectedColour).map(
-    (f) => `${process.env.NEXT_PUBLIC_API}/admin/getimage/${f}`,
+  // Every photo: featured, each colour's, then the product's others
+  // (utils/variants.js galleryPhotos). Picking a colour jumps to its photos;
+  // moving to a colour's photo picks that colour.
+  const photos = galleryPhotos(product);
+  const displayImages = photos.map(
+    (p) => `${process.env.NEXT_PUBLIC_API}/admin/getimage/${p.filename}`,
   );
-  const displayImages = images.slice(0, 6);
 
   const uniqueCategories = sellableTypes(product);
 
@@ -272,14 +275,30 @@ const Product = ({ product }) => {
     setQuantity(1);
   };
 
-  const handleColourChange = (colourId) => {
+  const handleColourChange = (colourId, { fromPhoto = false } = {}) => {
+    if (colourId === selectedColour?.id) return;
     const colour = colours.find((c) => c.id === colourId) || null;
     setSelectedColourId(colourId);
     const opts = sizeOptions(product, colour, selectedCategory);
     setSelectedSize(keepOrDefault(opts, selectedSize)?.name);
     setQuantity(1);
-    mainSwiper?.slideTo?.(0);
+    if (!fromPhoto) {
+      // to this colour's photos; a colour without its own stays put
+      const at = firstPhotoOf(photos, colourId);
+      if (at >= 0) mainSwiper?.slideTo?.(at);
+    }
   };
+
+  // Swiped or clicked to a colour's own photo: pick that colour.
+  const handlePhotoChange = (swiper) => {
+    const colourId = photos[swiper?.activeIndex]?.colourId;
+    if (colourId != null && colours.length > 1) {
+      handleColourChange(colourId, { fromPhoto: true });
+    }
+  };
+  // Swiper may keep the first handler it got; always call the latest.
+  const photoChangeRef = useRef(handlePhotoChange);
+  photoChangeRef.current = handlePhotoChange;
 
   // Nothing to add: no size picked, or it is sold out. Tells the shopper.
   const cannotAdd = () => {
@@ -511,6 +530,7 @@ const Product = ({ product }) => {
               )}
               <Swiper
                 onSwiper={setMainSwiper}
+                onSlideChange={(s) => photoChangeRef.current(s)}
                 modules={[Zoom, Thumbs]}
                 zoom={{ maxRatio: 8 }}
                 thumbs={{

@@ -10,6 +10,8 @@
 // `price` is the size's own price before discount and VAT; null = the
 // product's selling price (see utils/pricing.js).
 
+import { compareSizes, sortSizes } from './sizeOrder';
+
 export const productColours = (product) =>
   Array.isArray(product?.colours) ? product.colours : [];
 
@@ -28,15 +30,16 @@ export const listedTypes = (product) => [
   ).values(),
 ];
 
-// Size ids (null = no size) a product type lists, in the listing's order.
+// Size ids (null = no size) a product type lists, smallest size first
+// (utils/sizeOrder.js: XS S M L XL 2XL ...).
 export const listedSizeIds = (product, categoryId) => {
-  const ids = [];
+  const seen = new Map();
   for (const p of pscsInOrder(product)) {
     if (p?.category?.id !== categoryId) continue;
     const id = p.size?.id ?? null;
-    if (!ids.includes(id)) ids.push(id);
+    if (!seen.has(id)) seen.set(id, { id, name: p.size?.name ?? '' });
   }
-  return ids;
+  return sortSizes([...seen.values()]).map((s) => s.id);
 };
 
 /**
@@ -54,6 +57,7 @@ export const sizeOptions = (product, colour, categoryId) => {
     // fallback: the old rows of this type
     return pscsInOrder(product)
       .filter((p) => p?.category?.id === categoryId)
+      .sort((a, b) => compareSizes(a.size || {}, b.size || {}))
       .map((p) => ({
         key: `psc-${p.id}`,
         sizeId: p.size?.id ?? null,
@@ -92,16 +96,29 @@ export const keepOrDefault = (options, sizeName) =>
 export const colourStock = (colour) =>
   (colour?.sizes || []).reduce((n, s) => n + (Number(s.stock) || 0), 0);
 
-// Photo file names for the gallery: the colour's own photos if it has any,
-// else the product's (featured image first, as before).
-export const galleryFiles = (product, colour) => {
-  const own = (colour?.pictures || []).map((p) => p.filename).filter(Boolean);
-  if (own.length) return own;
-  return [
-    product?.filename,
-    ...(product?.productPictures || []).map((p) => p.filename),
-  ].filter(Boolean);
+// Every photo of the product for the gallery, in one fixed order:
+// the featured image, then each colour's own photos (colour order), then the
+// product's other photos. [{ filename, colourId }]; colourId is null for the
+// product's own photos. A file is listed once.
+export const galleryPhotos = (product) => {
+  const out = [];
+  const seen = new Set();
+  const add = (filename, colourId = null) => {
+    if (!filename || seen.has(filename)) return;
+    seen.add(filename);
+    out.push({ filename, colourId });
+  };
+  add(product?.filename);
+  for (const c of productColours(product)) {
+    for (const p of c.pictures || []) add(p?.filename, c.id);
+  }
+  for (const p of product?.productPictures || []) add(p?.filename);
+  return out;
 };
+
+// Where a colour's photos start in the gallery (-1: it has none).
+export const firstPhotoOf = (photos, colourId) =>
+  photos.findIndex((p) => p.colourId != null && p.colourId === colourId);
 
 // Product types a shopper can buy from: those listing at least one size
 // that some colour sells. (A type with only a size-less 0 row just places
