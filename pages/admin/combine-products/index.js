@@ -36,8 +36,10 @@ import useConfirm from '../../../components/Admin/useConfirm';
 // colour, or one per Men/Women line). Combining folds them into ONE product
 // with several colours. Rules (backend docs/COMBINE_PRODUCTS.md):
 //   - a new colour moves over with its sizes, stock and photos;
-//   - the same colour is the same garment: each size keeps the LOWEST
+//   - the same colour is the same garment: each size keeps the HIGHEST
 //     number, and the sizes that differed are listed for a recount;
+//   - every product type lists every size (Adult + Big Boss: both sell all);
+//   - the admin ticks which photos to keep (the main card photo always stays);
 //   - each size gets one price; changes need the admin's consent;
 //   - the other products are hidden and their links go to the main one;
 //   - there is NO undo.
@@ -216,7 +218,7 @@ function ManualPicker({ onReview }) {
       <Section title="Find products" icon={<FiSearch />}>
         <form onSubmit={search} className="flex gap-2">
           <div className="flex-1">
-            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or product id" />
+            <SearchInput value={q} onValueChange={setQ} placeholder="Name or product id" />
           </div>
           <Button type="submit" loading={searching}>
             Search
@@ -305,6 +307,111 @@ function RecountTable({ differing, nameOf }) {
   );
 }
 
+function PhotoTile({ photo, kept, onToggle }) {
+  const [src, setSrc] = useState(imageUrl(photo.thumb || photo.filename));
+  return (
+    <button
+      type="button"
+      onClick={photo.locked ? undefined : onToggle}
+      aria-pressed={kept}
+      title={
+        photo.locked
+          ? "The main product's featured photo always stays (change it in the product form)"
+          : kept
+          ? 'Click to leave out'
+          : 'Click to keep'
+      }
+      className={cx(
+        'group relative overflow-hidden rounded-lg border-2 text-left transition',
+        kept ? 'border-gray-900' : 'border-gray-200 opacity-40 grayscale',
+        photo.locked ? 'cursor-default' : 'cursor-pointer hover:opacity-100',
+      )}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className="aspect-[3/4] w-full object-cover"
+          onError={() => {
+            const full = imageUrl(photo.filename);
+            if (src !== full) setSrc(full);
+          }}
+        />
+      ) : (
+        <span className="block aspect-[3/4] w-full bg-gray-100" />
+      )}
+      <span
+        className={cx(
+          'absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded border text-xs',
+          kept ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white text-transparent',
+        )}
+      >
+        ✓
+      </span>
+      <span className="block truncate bg-white px-1.5 py-1 text-[11px] text-gray-600">
+        {photo.locked ? 'Always kept' : photo.colour || 'All colours'}
+      </span>
+    </button>
+  );
+}
+
+/** Every photo of the products; untick near-duplicates to leave them out. */
+function PhotoPicker({ photos, dropped, setDropped, nameOf }) {
+  const toggle = (file) =>
+    setDropped((prev) => {
+      const next = new Set(prev);
+      next.has(file) ? next.delete(file) : next.add(file);
+      return next;
+    });
+  const kept = photos.filter((ph) => !dropped.has(ph.filename));
+  // colours that had photos but would end with none
+  const colours = [...new Set(photos.map((ph) => ph.colour).filter(Boolean))];
+  const bare = colours.filter((c) => !kept.some((ph) => ph.colour === c));
+  const byProduct = [...new Set(photos.map((ph) => ph.productId))];
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium text-gray-900">
+          Photos <span className="font-normal text-gray-500">({kept.length} of {photos.length} kept)</span>
+        </p>
+        <div className="flex gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setDropped(new Set())}>
+            Keep all
+          </Button>
+        </div>
+      </div>
+      <p className="mb-3 text-xs text-gray-500">
+        Click a photo to leave it out (near-duplicates look bad in the gallery). Left-out photos are only removed
+        from this product; the files are not deleted.
+      </p>
+      <div className="space-y-3">
+        {byProduct.map((pid) => (
+          <div key={pid}>
+            <p className="mb-1.5 text-xs font-medium text-gray-600">From {nameOf(pid)}</p>
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+              {photos
+                .filter((ph) => ph.productId === pid)
+                .map((ph) => (
+                  <PhotoTile
+                    key={ph.filename}
+                    photo={ph}
+                    kept={!dropped.has(ph.filename)}
+                    onToggle={() => toggle(ph.filename)}
+                  />
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {bare.length > 0 && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-700">
+          <FiAlertTriangle /> {bare.join(', ')} will have no photo of its own (the gallery shows the other photos).
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Preview, consent, combine. */
 function ReviewModal({ request, onClose, onDone }) {
   const axiosSecure = useAxiosSecure();
@@ -312,6 +419,7 @@ function ReviewModal({ request, onClose, onDone }) {
   const [agreeBackup, setAgreeBackup] = useState(false);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
+  const [dropped, setDropped] = useState(() => new Set());
 
   const preview = useQuery({
     queryKey: ['combine-preview', request?.mainId, ...(request?.otherIds || [])],
@@ -328,6 +436,11 @@ function ReviewModal({ request, onClose, onDone }) {
   const blocked = !!p?.blockers?.length;
   const canRun = p && !blocked && agreeBackup && (!p.needsPriceConsent || agreePrices) && !running;
 
+  // only photos this preview offers (a refreshed preview may have fewer)
+  const dropPhotos = (p?.photos || [])
+    .filter((ph) => !ph.locked && dropped.has(ph.filename))
+    .map((ph) => ph.filename);
+
   const run = async () => {
     setRunning(true);
     try {
@@ -335,6 +448,7 @@ function ReviewModal({ request, onClose, onDone }) {
         ...request,
         fingerprint: p.fingerprint,
         acceptPriceChanges: agreePrices,
+        dropPhotos,
       });
       setResult(res.data);
       toast.success(`Combined into ${main?.name}.`);
@@ -402,6 +516,8 @@ function ReviewModal({ request, onClose, onDone }) {
             <strong>{main?.name}</strong>. Moved: {result.applied.orderLines} order lines,{' '}
             {result.applied.openCartLines} cart items, {result.applied.wishes} wishlist entries. Stock{' '}
             {result.applied.stockBefore} → {result.applied.stockAfter}.
+            {result.addedSizes?.length > 0 &&
+              ` Sizes added: ${result.addedSizes.map((a) => `${a.type} ${a.sizes.join(' ')}`).join('; ')}.`}
           </p>
           {result.differing.length > 0 ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
@@ -466,7 +582,7 @@ function ReviewModal({ request, onClose, onDone }) {
                   {p.sharedColours.map((c, i) => (
                     <li key={`s${i}`}>
                       <strong>{c.colour}</strong> is in {c.productIds.map(nameOf).join(' and ')}: the same garment, so
-                      each size keeps the <strong>lowest</strong> number.
+                      each size keeps the <strong>highest</strong> number.
                     </li>
                   ))}
                 </ul>
@@ -475,11 +591,29 @@ function ReviewModal({ request, onClose, onDone }) {
               {p.differing.length > 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
                   <p className="mb-2 font-medium text-amber-900">
-                    {p.differing.length} size{p.differing.length > 1 ? 's' : ''} have different numbers; the lowest is
-                    kept (exact numbers are taken at the moment you combine). You'll get a recount list.
+                    {p.differing.length} size{p.differing.length > 1 ? 's' : ''} have different numbers; the highest
+                    is kept (exact numbers are taken at the moment you combine). You'll get a recount list.
                   </p>
                   <RecountTable differing={p.differing} nameOf={nameOf} />
                 </div>
+              )}
+
+              {p.addedSizes?.length > 0 && (
+                <div>
+                  <p className="mb-1 font-medium text-gray-900">Sizes</p>
+                  <p className="mb-1 text-gray-600">Every product type will sell every size:</p>
+                  <ul className="list-disc space-y-0.5 pl-5 text-gray-700">
+                    {p.addedSizes.map((a) => (
+                      <li key={a.type}>
+                        <strong>{a.type}</strong> gets {a.sizes.join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {p.photos?.length > 0 && (
+                <PhotoPicker photos={p.photos} dropped={dropped} setDropped={setDropped} nameOf={nameOf} />
               )}
 
               {p.needsPriceConsent && (
@@ -509,8 +643,8 @@ function ReviewModal({ request, onClose, onDone }) {
                 <p className="mb-1 font-medium text-gray-900">Also</p>
                 <ul className="list-disc space-y-0.5 pl-5 text-gray-700">
                   <li>
-                    {p.moves.listings} product-type listing{p.moves.listings === 1 ? '' : 's'} and {p.moves.photos}{' '}
-                    photo{p.moves.photos === 1 ? '' : 's'} move to the main product.
+                    {p.moves.listings} product-type listing{p.moves.listings === 1 ? '' : 's'} move to the main
+                    product{p.moves.addedListings ? `, and ${p.moves.addedListings} are added (sizes above)` : ''}.
                   </li>
                   <li>Order lines, cart items, wishlists and home-page rows move to the main product.</li>
                   <li>The other products are hidden; their links open the main product.</li>
@@ -538,6 +672,9 @@ export default function CombineProducts() {
   const canCombine = can(P.PRODUCTS_EDIT) && can(P.PRODUCTS_DELETE) && can(P.INVENTORY_UPDATE);
   const [tab, setTab] = useState('suggestions');
   const [request, setRequest] = useState(null);
+  // bumped after a combine: the hand-picked list starts empty again (its
+  // products are combined now)
+  const [manualKey, setManualKey] = useState(0);
   const [confirm, confirmDialog] = useConfirm();
 
   const suggestions = useQuery({
@@ -589,7 +726,7 @@ export default function CombineProducts() {
           <p className="font-medium">There is no undo.</p>
           <p className="mt-0.5">
             Take a database backup before combining many products. Where two products sell the same colour, each size
-            keeps the lower number, and you get a list of sizes to recount.
+            keeps the higher number, and you get a list of sizes to recount.
           </p>
         </div>
       </div>
@@ -629,7 +766,7 @@ export default function CombineProducts() {
           </div>
         ))}
 
-      {tab === 'manual' && <ManualPicker onReview={review} />}
+      {tab === 'manual' && <ManualPicker key={manualKey} onReview={review} />}
 
       {tab === 'history' && (
         <Section title="Combined products" icon={<FiArchive />} bodyClassName="px-5 py-1">
@@ -679,6 +816,7 @@ export default function CombineProducts() {
           onDone={() => {
             suggestions.refetch();
             history.refetch();
+            setManualKey((k) => k + 1);
           }}
         />
       )}
