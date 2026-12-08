@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
   FiAlertTriangle,
@@ -21,6 +21,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  CheckboxField,
   EmptyState,
   Modal,
   PageHeader,
@@ -133,7 +134,9 @@ function GroupPicker({ products, mainId, included, onMain, onToggle, onRemove })
   );
 }
 
-function SuggestionCard({ group, onReview, onDismiss }) {
+function SuggestionCard({ group, showColour, onReview, onDismiss }) {
+  // "Same colour only": every product in the group has the same colours
+  const colour = showColour ? (group.products[0]?.colours || []).join(', ') : '';
   const [mainId, setMainId] = useState(group.suggestedMainId ?? group.products[0]?.id);
   const [included, setIncluded] = useState(() => new Set(group.products.map((p) => p.id)));
   const others = group.products.filter((p) => p.id !== mainId && included.has(p.id)).map((p) => p.id);
@@ -149,7 +152,7 @@ function SuggestionCard({ group, onReview, onDismiss }) {
   };
   return (
     <Section
-      title={group.design}
+      title={colour ? `${group.design} · ${colour}` : group.design}
       icon={<FiZap />}
       actions={
         <>
@@ -677,9 +680,18 @@ export default function CombineProducts() {
   const [manualKey, setManualKey] = useState(0);
   const [confirm, confirmDialog] = useConfirm();
 
+  // on: only products with exactly the same colours (they differ by size or
+  // Men / Women only)
+  const [sameColour, setSameColour] = useState(false);
   const suggestions = useQuery({
-    queryKey: ['combine-suggestions'],
-    queryFn: async () => (await axiosSecure.get('/admin/combine-products/suggestions')).data,
+    queryKey: ['combine-suggestions', sameColour],
+    queryFn: async () =>
+      (
+        await axiosSecure.get('/admin/combine-products/suggestions', {
+          params: sameColour ? { sameColour: 1 } : {},
+        })
+      ).data,
+    placeholderData: keepPreviousData,
   });
   const history = useQuery({
     queryKey: ['combine-history'],
@@ -741,6 +753,22 @@ export default function CombineProducts() {
         ]}
       />
 
+      {tab === 'suggestions' && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <CheckboxField
+            label="Same colour only"
+            checked={sameColour}
+            onChange={(e) => setSameColour(e.target.checked)}
+          />
+          <span className="text-xs text-gray-500">
+            {sameColour
+              ? 'Showing products that differ only by size or Men / Women.'
+              : 'Showing every colour of a design together.'}
+          </span>
+          {suggestions.isFetching && !suggestions.isLoading && <Spinner />}
+        </div>
+      )}
+
       {tab === 'suggestions' &&
         (suggestions.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-gray-500">
@@ -752,7 +780,11 @@ export default function CombineProducts() {
           <EmptyState
             icon={<FiCheckCircle />}
             title="No suggestions"
-            description="No products share a design name (ignoring colour and Men / Women). Use “Choose by hand” for others."
+            description={
+              sameColour
+                ? 'No products share a design name and a colour. Untick “Same colour only” to see every colour, or use “Choose by hand”.'
+                : 'No products share a design name (ignoring colour and Men / Women). Use “Choose by hand” for others.'
+            }
           />
         ) : (
           <div className="space-y-4">
@@ -761,7 +793,7 @@ export default function CombineProducts() {
               anything that isn't the same design, pick the main product (its link and details stay), then review.
             </p>
             {groups.map((g) => (
-              <SuggestionCard key={g.key} group={g} onReview={review} onDismiss={dismiss} />
+              <SuggestionCard key={g.key} group={g} showColour={sameColour} onReview={review} onDismiss={dismiss} />
             ))}
           </div>
         ))}
