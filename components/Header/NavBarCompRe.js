@@ -23,6 +23,7 @@ import PromoBannerCarousel from '../Swiper/PromotionalBanner';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import useLoadCats from '../../Hooks/useLoadCats';
 import useCart from '../../Hooks/useCart';
+import { menuGroups } from '/utils/catalog';
 
 // Context
 import { AuthContext } from '/Contexts/Auth/AuthProvider';
@@ -168,11 +169,10 @@ const NavBarCompRe = () => {
         <li className="text-white/40">Loading menu…</li>
       ) : (
         <>
-          {genders.map((gender, index) => (
-            <li key={`gender-${gender.id ?? index}`}>
+          {menuGroups(genders, categories || []).map((group) => (
+            <li key={group.key}>
               <ListComponent
-                cat={gender}
-                cats={categories}
+                group={group}
                 ListStyle={ListStyle}
               ></ListComponent>
             </li>
@@ -239,7 +239,9 @@ const NavBarCompRe = () => {
         </div>
 
         <nav aria-label="Primary">
-          <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 px-8 pt-3 text-sm font-semibold uppercase tracking-wider">
+          {/* Tighter gaps below 1536px keep the menu on one row from a
+              1280px window up (it still wraps if it gets longer). */}
+          <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-8 pt-3 text-sm font-semibold uppercase tracking-wide min-[1400px]:gap-x-6 min-[1400px]:tracking-wider 2xl:gap-x-8">
             {links}
           </ul>
           <ul className="flex items-center justify-center gap-8 px-8 pb-3 pt-2 text-xs font-medium uppercase tracking-[0.2em] text-white/60">

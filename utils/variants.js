@@ -12,6 +12,7 @@
 
 import { compareSizes, sortSizes } from './sizeOrder';
 import { shownPrice } from './pricing';
+import { genderLabel, isLittleStar, littleStarLabel } from './storeLabels';
 
 export const productColours = (product) =>
   Array.isArray(product?.colours) ? product.colours : [];
@@ -165,16 +166,17 @@ export const typeWithMostInStock = (product, colour, types) => {
   return best;
 };
 
-// Product type label for the shopper: "T-Shirts, Men" (its series and
-// gender). When two types would read the same, their own names tell
-// them apart: "Bigboss Tees (T-Shirts, Men)".
+// Product type label for the shopper: "Adults, Men", "Bigboss, Lumina by
+// Tahams", "Kids - Girls" (its series and gender, storefront names from
+// utils/storeLabels.js). When two types would read the same, their own
+// names tell them apart: "Bigboss Tees (Bigboss, Men)".
 export const typeLabel = (type, allTypes = []) => {
   const base = (t) => {
     const series = t?.category?.category;
     if (!series?.name) return t?.name || '';
-    return series.isGenderVaried
-      ? `${series.name}, ${series.isForMen ? 'Men' : 'Women'}`
-      : series.name;
+    if (!series.isGenderVaried) return series.name;
+    if (isLittleStar(series)) return littleStarLabel(series);
+    return `${series.name}, ${genderLabel(series.isForMen ? 'Men' : 'Women')}`;
   };
   const label = base(type);
   const clash = allTypes.some((t) => t.id !== type.id && base(t) === label);

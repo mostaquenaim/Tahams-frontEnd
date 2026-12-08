@@ -3,12 +3,15 @@ import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import { MdOutlineKeyboardArrowDown } from 'react-icons/md';
 import ListListComponent from './components/ListListComponent';
-import { categoryHref, genderHref } from '/utils/catalog';
+import { categoryHref } from '/utils/catalog';
 
-// `cat` is a category, or a gender (Men/Women) grouping several of them.
+// Either a category (`cat`, shown as `label` or its name) or a menu group
+// (`group` from utils/catalog.js menuGroups: Men, Lumina by Tahams, Tahams
+// Little Star) listing several categories.
 const ListComponent = ({
   cat,
-  cats = [],
+  group,
+  label,
   ListStyle,
   isSide = false,
   toggleDrawer,
@@ -20,6 +23,7 @@ const ListComponent = ({
   const axiosPublic = useAxiosPublic();
 
   useEffect(() => {
+    if (group || !cat) return;
     axiosPublic
       .get(`/admin/view-product-sub-category/${cat.id}`)
       .then((res) => {
@@ -46,7 +50,7 @@ const ListComponent = ({
       setOpenUl((v) => !v);
     };
 
-    // Desktop menus (Men/Women included) open on hover via .ulClass in
+    // Desktop menus (the groups included) open on hover via .ulClass in
     // navStyle.css; clicking the name opens the full listing.
     return (
       <div className={`${!isSide && parentClass}`}>
@@ -93,32 +97,23 @@ const ListComponent = ({
     <div className="">
       <List
         parentClass={isSide ? 'ulDrawerClass' : 'ulClass'}
-        parentName={cat.name}
-        href={
-          cat.name == 'Men' || cat.name == 'Women'
-            ? genderHref(cat)
-            : categoryHref(cat)
-        }
+        parentName={group ? group.label : label || cat.name}
+        href={group ? group.href : categoryHref(cat)}
         isSide={isSide}
-        isGenderVaried={cat.isGenderVaried}
-        filename={cat.isGenderVaried ? cat.filename : ''}
+        isGenderVaried={group ? false : cat.isGenderVaried}
+        filename={!group && cat.isGenderVaried ? cat.filename : ''}
       >
-        {cat.name == 'Men' || cat.name == 'Women' ? (
-          cats.map(
-            (catItem, index) =>
-              catItem.isGenderVaried &&
-              ((cat.name == 'Men' && catItem.isForMen) ||
-                (cat.name == 'Women' && catItem.isForWomen)) && (
-                <ul>
-                  <ListComponent
-                    isSide={isSide}
-                    key={index}
-                    cat={catItem}
-                    ListStyle={ListStyle}
-                  ></ListComponent>
-                </ul>
-              ),
-          )
+        {group ? (
+          group.items.map((item) => (
+            <ul key={item.cat.id}>
+              <ListComponent
+                isSide={isSide}
+                cat={item.cat}
+                label={item.label}
+                ListStyle={ListStyle}
+              ></ListComponent>
+            </ul>
+          ))
         ) : (
           <>
             {cat?.filename && !cat?.isGenderVaried && (
