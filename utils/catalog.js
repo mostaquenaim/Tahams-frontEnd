@@ -3,9 +3,18 @@
 //
 //   /categories/winter-26   a category ("Winter%2026" still works)
 //   /categories/men         every category shown under that gender
+//   /categories/lumina-by-tahams   the same for women ("women" still works)
 //   /categories/men-kids    one gender's half of a category name both share
+//   /categories/tahams-little-star   kids and toddler, boys and girls
 
 import { pscsInOrder } from './variants';
+import {
+  LITTLE_STAR,
+  genderLabel,
+  isLittleStar,
+  littleStarLabel,
+  littleStarOrder,
+} from './storeLabels';
 
 export const slugify = (name) =>
   String(name ?? '')
@@ -14,9 +23,11 @@ export const slugify = (name) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
 
+// The grown-up categories of a gender; kids' ones are in Tahams Little Star.
 const belongsToGender = (cat, genderSlug) =>
   Boolean(
     cat.isGenderVaried &&
+      !isLittleStar(cat) &&
       ((genderSlug === 'men' && cat.isForMen) ||
         (genderSlug === 'women' && cat.isForWomen)),
   );
@@ -32,7 +43,33 @@ export const categorySlug = (cat) => {
 };
 
 export const categoryHref = (cat) => `/categories/${categorySlug(cat)}`;
-export const genderHref = (gender) => `/categories/${slugify(gender.name)}`;
+export const genderHref = (gender) =>
+  `/categories/${slugify(genderLabel(gender.name))}`;
+export const littleStarHref = `/categories/${LITTLE_STAR.slug}`;
+
+// The menu's entries before the plain categories (desktop and phone): each
+// gender with its grown-up categories, then Tahams Little Star with the
+// kids' ones. items: [{ cat, label }]
+export const menuGroups = (genders = [], categories = []) => {
+  const groups = genders.map((gender) => ({
+    key: `gender-${gender.id ?? gender.name}`,
+    label: genderLabel(gender.name),
+    href: genderHref(gender),
+    items: categories
+      .filter((cat) => belongsToGender(cat, slugify(gender.name)))
+      .map((cat) => ({ cat, label: cat.name })),
+  }));
+  const kids = categories.filter(isLittleStar).sort(littleStarOrder);
+  if (kids.length > 0) {
+    groups.push({
+      key: 'little-star',
+      label: LITTLE_STAR.name,
+      href: littleStarHref,
+      items: kids.map((cat) => ({ cat, label: littleStarLabel(cat) })),
+    });
+  }
+  return groups;
+};
 
 // "Winter 26" -> "winter"; null for names that don't end in a year.
 const seasonOf = (name) => {
@@ -58,6 +95,12 @@ export const resolveListing = (param, categories) => {
     };
   };
 
+  // Before the names: a category is also called "Tahams Little Star".
+  if (slug === LITTLE_STAR.slug) {
+    const kids = categories.filter(isLittleStar);
+    if (kids.length > 0) return listing(LITTLE_STAR.name, slug, kids);
+  }
+
   const named = categories.filter((cat) => slugify(cat.name) === slug);
   if (named.length > 0) {
     const result = listing(named[0].name, slug, named);
@@ -78,12 +121,28 @@ export const resolveListing = (param, categories) => {
 
   for (const gender of ['Men', 'Women']) {
     const genderSlug = slugify(gender);
+    const label = genderLabel(gender);
+    const labelSlug = slugify(label); // "lumina-by-tahams"
     const cats = categories.filter((cat) => belongsToGender(cat, genderSlug));
-    if (slug === genderSlug && cats.length > 0) {
-      return listing(gender, slug, cats);
+    // Old /categories/women links still work; the page's own URL is the
+    // new name.
+    if ((slug === genderSlug || slug === labelSlug) && cats.length > 0) {
+      return listing(label, labelSlug, cats);
     }
-    const one = cats.filter((cat) => `${genderSlug}-${slugify(cat.name)}` === slug);
-    if (one.length > 0) return listing(`${gender} ${one[0].name}`, slug, one);
+    // Per-gender links (/categories/women-adults, /categories/men-toddler)
+    // keep their URLs.
+    const one = categories.filter(
+      (cat) =>
+        cat.isGenderVaried &&
+        (genderSlug === 'men' ? cat.isForMen : cat.isForWomen) &&
+        `${genderSlug}-${slugify(cat.name)}` === slug,
+    );
+    if (one.length > 0) {
+      const title = isLittleStar(one[0])
+        ? littleStarLabel(one[0])
+        : `${label} ${one[0].name}`;
+      return listing(title, slug, one);
+    }
   }
 
   return null;

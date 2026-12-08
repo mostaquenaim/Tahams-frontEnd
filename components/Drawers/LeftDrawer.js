@@ -4,7 +4,7 @@ import {
   splitEliteRegular,
   useNavSubSubCategories,
 } from '/Hooks/useNavSubCategories';
-import { categoryHref, genderHref } from '/utils/catalog';
+import { categoryHref, menuGroups } from '/utils/catalog';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -158,7 +158,8 @@ const ShopAllLink = ({ href, name }) => (
   </div>
 );
 
-const CategoryPanel = ({ cat }) => {
+// label: what the menu calls it ("Kids - Boys"), else its name.
+const CategoryPanel = ({ cat, label }) => {
   const { subCategories, isPending, isError } = useNavSubCategories(cat.id);
   const [imgOk, setImgOk] = useState(true);
 
@@ -168,13 +169,13 @@ const CategoryPanel = ({ cat }) => {
         <div className="px-5 pt-4">
           <img
             src={cat.filename}
-            alt={cat.name}
+            alt={label || cat.name}
             className="h-32 w-full rounded-xl bg-gray-100 object-cover"
             onError={() => setImgOk(false)}
           />
         </div>
       )}
-      <ShopAllLink href={categoryHref(cat)} name={cat.name} />
+      <ShopAllLink href={categoryHref(cat)} name={label || cat.name} />
       {isPending ? (
         <Loading />
       ) : isError ? (
@@ -206,7 +207,9 @@ const LeftDrawer = ({
   const { isLeftDrawerOpen, setIsLeftDrawerOpen } = useContext(DrawerContext);
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  // Navigation stack: [{ type: 'root' }, { type: 'gender', item }, { type: 'category', item }]
+  // Navigation stack: [{ type: 'root' }, { type: 'group', item }, { type: 'category', item, label }]
+  // (a group from utils/catalog.js menuGroups: Men, Lumina by Tahams,
+  // Tahams Little Star).
   const [stack, setStack] = useState([{ type: 'root' }]);
   const [direction, setDirection] = useState('forward');
   const scrollRef = useRef(null);
@@ -290,13 +293,7 @@ const LeftDrawer = ({
 
   const view = stack[stack.length - 1];
 
-  const genderCategories = (gender) =>
-    categories.filter(
-      (cat) =>
-        cat.isGenderVaried &&
-        ((gender.name === 'Men' && cat.isForMen) ||
-          (gender.name === 'Women' && cat.isForWomen)),
-    );
+  const groups = menuGroups(genders, categories);
 
   const shopCategories = categories.filter(
     (cat) => cat.name !== 'Customize' && !cat.isGenderVaried,
@@ -322,12 +319,17 @@ const LeftDrawer = ({
         <Loading />
       ) : (
         <ul>
-          {genders.map((gender) => (
+          {groups.map((group) => (
             <DrillRow
-              key={`g-${gender.id ?? gender.name}`}
-              onClick={() => push({ type: 'gender', item: gender })}
+              key={group.key}
+              onClick={() =>
+                push({
+                  type: 'group',
+                  item: { ...group, id: group.key, name: group.label },
+                })
+              }
             >
-              {gender.name}
+              {group.label}
             </DrillRow>
           ))}
           {shopCategories.map((cat) => (
@@ -394,26 +396,24 @@ const LeftDrawer = ({
     </>
   );
 
-  const renderGender = (gender) => {
-    const items = genderCategories(gender);
-    return items.length === 0 ? (
+  const renderGroup = (group) =>
+    group.items.length === 0 ? (
       <p className="px-5 py-8 text-center text-sm text-gray-400">Coming soon</p>
     ) : (
       <>
-        <ShopAllLink href={genderHref(gender)} name={gender.name} />
+        <ShopAllLink href={group.href} name={group.label} />
         <ul className="pt-2">
-          {items.map((cat) => (
+          {group.items.map(({ cat, label }) => (
             <DrillRow
               key={`gc-${cat.id}`}
-              onClick={() => push({ type: 'category', item: cat })}
+              onClick={() => push({ type: 'category', item: cat, label })}
             >
-              {cat.name}
+              {label}
             </DrillRow>
           ))}
         </ul>
       </>
     );
-  };
 
   const drawer = (
     <>
@@ -456,7 +456,7 @@ const LeftDrawer = ({
               aria-label="Back"
             >
               <ChevronLeft size={22} className="flex-none" />
-              <span className="truncate">{view.item.name}</span>
+              <span className="truncate">{view.label || view.item.name}</span>
             </button>
           )}
           <button
@@ -480,8 +480,10 @@ const LeftDrawer = ({
             className={stack.length > 1 || direction === 'back' ? `nav-panel-${direction}` : ''}
           >
             {view.type === 'root' && renderRoot()}
-            {view.type === 'gender' && renderGender(view.item)}
-            {view.type === 'category' && <CategoryPanel cat={view.item} />}
+            {view.type === 'group' && renderGroup(view.item)}
+            {view.type === 'category' && (
+              <CategoryPanel cat={view.item} label={view.label} />
+            )}
           </div>
         </nav>
       </div>
