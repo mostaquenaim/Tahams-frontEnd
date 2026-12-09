@@ -20,6 +20,8 @@ import {
   getErrorMessage,
 } from '../../../components/Admin';
 import VariantsEditor from '../../../components/Admin/VariantsEditor';
+import AgeBadgeField from '../../../components/Admin/AgeBadgeField';
+import { useAgeBadgeSuggestion } from '../../../utils/storeLabels';
 import TagInput, { splitTags } from '../../../components/Admin/TagInput';
 import {
   NO_SIZE,
@@ -81,6 +83,7 @@ const fieldsFromProduct = (product) => {
   return {
     form,
     tags: splitTags(product.tags, DEFAULT_TAGS),
+    ageBadge: product.ageBadge || '',
   };
 };
 
@@ -96,6 +99,8 @@ export default function AddProduct() {
   const [featured, setFeatured] = useState([]);
   const [additional, setAdditional] = useState([]);
   const [variants, setVariants] = useState(emptyVariantState);
+  const [ageBadge, setAgeBadge] = useState('');
+  useAgeBadgeSuggestion(Object.keys(variants.types), productTypes, setAgeBadge);
   const [errors, setErrors] = useState({});
   const [variantErrors, setVariantErrors] = useState([]);
   const [formError, setFormError] = useState('');
@@ -120,6 +125,7 @@ export default function AddProduct() {
       const data = fieldsFromProduct(product);
       setForm(data.form);
       setTags(data.tags);
+      setAgeBadge(data.ageBadge);
       setDuplicated(true);
       if (product.productId) setDuplicateSlug(product.productId);
     } catch (error) {
@@ -214,6 +220,7 @@ export default function AddProduct() {
     setFeatured([]);
     setAdditional([]);
     setVariants(emptyVariantState());
+    setAgeBadge('');
     setErrors({});
     setVariantErrors([]);
     setFormError('');
@@ -309,6 +316,7 @@ export default function AddProduct() {
     body.append('description', form.description.trim());
     body.append('longDescription', form.longDescription.trim());
     body.append('variants', JSON.stringify(variantPayload(variants)));
+    body.append('ageBadge', ageBadge);
     body.append('myfile', featured[0]);
 
     setSubmitting(true);
@@ -540,6 +548,10 @@ export default function AddProduct() {
           sellingPrice={form.sellingPrice}
           maxMb={MAX_IMAGE_MB}
         />
+
+        <Section title="Photo badge">
+          <AgeBadgeField value={ageBadge} onChange={setAgeBadge} />
+        </Section>
 
         {variantErrors.length > 0 && (
           <div id="variant-errors" tabIndex={-1} className="focus:outline-none">

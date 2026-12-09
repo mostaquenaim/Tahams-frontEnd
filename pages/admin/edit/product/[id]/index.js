@@ -23,6 +23,8 @@ import {
 } from '../../../../../components/Admin';
 import VariantsEditor from '../../../../../components/Admin/VariantsEditor';
 import TagInput, { splitTags } from '../../../../../components/Admin/TagInput';
+import AgeBadgeField from '../../../../../components/Admin/AgeBadgeField';
+import { useAgeBadgeSuggestion } from '../../../../../utils/storeLabels';
 import useConfirm from '../../../../../components/Admin/useConfirm';
 import {
   validateVariants,
@@ -111,6 +113,8 @@ const EditProduct = ({ product: initialProduct }) => {
   );
   const [additional, setAdditional] = useState([]);
   const [variants, setVariants] = useState(null);
+  const [ageBadge, setAgeBadge] = useState(initialProduct.ageBadge || '');
+  useAgeBadgeSuggestion(variants ? Object.keys(variants.types) : null, productTypes, setAgeBadge);
   const [errors, setErrors] = useState({});
   const [variantErrors, setVariantErrors] = useState([]);
   const [formError, setFormError] = useState('');
@@ -238,6 +242,7 @@ const EditProduct = ({ product: initialProduct }) => {
     setProduct(data);
     setForm(formFromProduct(data));
     setTags(splitTags(data.tags));
+    setAgeBadge(data.ageBadge || '');
     setIfStock(Boolean(data.ifStock));
     setExtraPictures(data.productPictures || []);
     setFeatured([]);
@@ -261,6 +266,7 @@ const EditProduct = ({ product: initialProduct }) => {
     TEXT_FIELDS.forEach((key) => body.append(key, form[key].trim()));
     body.append('tags', tags.join(','));
     body.append('ifStock', String(ifStock));
+    body.append('ageBadge', ageBadge);
     body.append('variants', JSON.stringify(variantPayload(variants)));
     if (featured[0]) body.append('filename', featured[0]);
 
@@ -542,6 +548,10 @@ const EditProduct = ({ product: initialProduct }) => {
             <p className="text-sm text-gray-500">Loading...</p>
           </Section>
         )}
+
+        <Section title="Photo badge">
+          <AgeBadgeField value={ageBadge} onChange={setAgeBadge} />
+        </Section>
 
         {variantErrors.length > 0 && (
           <div id="variant-errors" tabIndex={-1} className="focus:outline-none">

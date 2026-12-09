@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 import { FiArrowDown, FiArrowUp, FiCheck, FiEdit2, FiPlus, FiStar, FiTrash2, FiX } from 'react-icons/fi';
 import useAxiosSecure from '../../Hooks/useAxiosSecure';
 import useConfirm from './useConfirm';
-import { Badge, Button, IconButton, Input, Modal, getErrorMessage } from './AdminUI';
+import { Badge, Button, IconButton, Input, Modal } from './AdminUI';
+import { getErrorMessage } from './AdminForm';
 
 // Menu labels of one category ("Elite", "Regular"), backend docs/MENU.md.
 // With labels, the site menu lists the category's product types under them;
