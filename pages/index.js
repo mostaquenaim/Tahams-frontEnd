@@ -178,7 +178,7 @@ export default function Home({
               onLayoutChange={setLayout}
             />{' '}
           </section> */}
-            <ShopByCategory></ShopByCategory>
+            {/* <ShopByCategory></ShopByCategory> */}
             <PerfumeBox
               handleTreasureBox={handleTreasureBox}
               treasureClicked={treasureClicked}
