@@ -52,6 +52,30 @@ export const littleStarLabel = (cat) => {
   return who ? `${line} - ${who}` : line;
 };
 
+// Badges on product photos (top right): "Kids" when one of a product's
+// product types, series or categories mentions kids (the kids category is
+// called "Tahams Little Star"), "Toddler" when one mentions toddler. Both
+// when it sells both. Reads product.pscs[].category -> .category (series)
+// -> .category (category); a card product already carries the result.
+const AGE_BADGES = [
+  { label: 'Kids', test: /\bkids?\b|\blittle[\s-]*star\b/i },
+  { label: 'Toddler', test: /\btoddlers?\b/i },
+];
+
+export const ageBadges = (product) => {
+  if (Array.isArray(product?.ageBadges)) return product.ageBadges;
+  const names = (product?.pscs || [])
+    .flatMap((psc) => [
+      psc?.category?.name,
+      psc?.category?.category?.name,
+      psc?.category?.category?.category?.name,
+    ])
+    .filter(Boolean);
+  return AGE_BADGES.filter(({ test }) => names.some((n) => test.test(n))).map(
+    ({ label }) => label,
+  );
+};
+
 // Kids before Toddler, boys before girls.
 export const littleStarOrder = (a, b) =>
   lineIndex(a) - lineIndex(b) || (a.isForMen ? 0 : 1) - (b.isForMen ? 0 : 1);

@@ -10,6 +10,7 @@
 import { pscsInOrder } from './variants';
 import {
   LITTLE_STAR,
+  ageBadges,
   genderLabel,
   isLittleStar,
   littleStarLabel,
@@ -188,6 +189,9 @@ export const toCardProduct = (product) => ({
   priceFrom: product.priceFrom ?? null,
   priceTo: product.priceTo ?? null,
   thumbImage: product.thumbImage ?? null,
+  // "Kids" / "Toddler" photo badges; worked out here because the card's
+  // pscs below keep only the product type id
+  ageBadges: ageBadges(product),
   color: product.color ? { id: product.color.id, name: product.color.name } : null,
   productPictures: (product.productPictures || [])
     .slice(0, 1)
