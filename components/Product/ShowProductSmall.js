@@ -14,6 +14,7 @@ import {
   pscsInOrder,
 } from '../../utils/variants';
 import { imageUrl } from '../Storefront/StorefrontUI';
+import AgeBadges from './AgeBadges';
 
 // Compact product card for the home page sections. "Buy now" jumps
 // straight to checkout when there is only one size (and colour) to buy;
@@ -141,6 +142,7 @@ const ShowProductSmall = ({ item }) => {
             </span>
           </span>
         )}
+        <AgeBadges product={item} small />
       </Link>
 
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">

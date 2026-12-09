@@ -14,6 +14,7 @@ import {
   pscsInOrder,
 } from '../../utils/variants';
 import { imageUrl } from '../Storefront/StorefrontUI';
+import AgeBadges from './AgeBadges';
 
 const ShowProduct = ({ item }) => {
   const { user, backendEmail, setShowGotoCart } = useContext(AuthContext);
@@ -146,6 +147,7 @@ const ShowProduct = ({ item }) => {
             </span>
           </span>
         )}
+        <AgeBadges product={item} />
       </Link>
 
       <div className="flex flex-1 flex-col p-3 sm:p-4">

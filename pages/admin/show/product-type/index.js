@@ -3,6 +3,9 @@ import Swal from "sweetalert2";
 import { FiCheck, FiEdit2, FiImage, FiPlus, FiTrash2, FiType, FiUpload, FiX } from "react-icons/fi";
 import useLoadSubSubCategories from "../../../../Hooks/useLoadSubSubCategories";
 import useAxiosSecure from "../../../../Hooks/useAxiosSecure";
+import useMenuManage from "../../../../Hooks/useMenuManage";
+import useConfirm from "../../../../components/Admin/useConfirm";
+import toast from "react-hot-toast";
 import { useAdminAccess } from "../../../../Contexts/AdminAccessContext";
 import { P } from "../../../../utils/adminAccess";
 import {
@@ -39,27 +42,63 @@ const ProductType = () => {
     const [editNameItemId, setEditNameItemId] = useState(-1);
     const [nameEdits, setNameEdits] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
-    const [savingGroupId, setSavingGroupId] = useState(null);
+    const [savingMenuId, setSavingMenuId] = useState(null);
+    const { series: allSeries, groups, categories: menuCategories, refresh: refreshMenu } = useMenuManage();
+    const [confirm, confirmDialog] = useConfirm();
 
-    // Which menu heading (ELITE or REGULAR) this type appears under. Only
-    // shown in the menu when its category has "Elite / Regular" headings on.
-    const handleGroupChange = async (item, value) => {
-        const isPremium = value === 'elite';
-        if (isPremium === !!item.isPremium) return;
-        setSavingGroupId(item.id);
+    const menuCategory = (id) => menuCategories.find((c) => c.id === id);
+    // "Adults (Men) › Winter": series names can repeat.
+    const categoryPath = (c) => {
+        const s = allSeries.find((x) => x.id === c?.seriesId);
+        const g = groups.find((x) => x.id === s?.navGroupId);
+        return [s ? (g ? `${s.name} (${g.name})` : s.name) : null, c?.name].filter(Boolean).join(' › ');
+    };
+    // Its label as the menu shows it: its own (if it belongs to its category) or the default.
+    const shownLabelId = (item) => {
+        const labels = menuCategory(item.category?.id)?.labels || [];
+        if (labels.some((l) => l.id === item.navLabelId)) return item.navLabelId;
+        return labels.find((l) => l.isDefault)?.id ?? null;
+    };
+
+    const saveMenu = async (item, work, done) => {
+        setSavingMenuId(item.id);
         try {
-            await axiosSecure.put(`/admin/update-product-type-elite/${item.id}`, { isPremium });
-            await refetch();
+            await work();
+            await Promise.all([refetch(), refreshMenu()]);
+            toast.success(done);
         } catch (error) {
-            console.error(error);
-            Swal.fire({
-                icon: 'error',
-                title: 'Not saved',
-                text: getErrorMessage(error, "Couldn't change the menu group. Please try again."),
-            });
+            Swal.fire({ icon: 'error', title: 'Not saved', text: getErrorMessage(error, 'Please try again.') });
         } finally {
-            setSavingGroupId(null);
+            setSavingMenuId(null);
         }
+    };
+
+    const handleLabelChange = (item, value) => {
+        const labelId = Number(value);
+        if (labelId === shownLabelId(item)) return;
+        const label = menuCategory(item.category?.id)?.labels.find((l) => l.id === labelId);
+        saveMenu(
+            item,
+            () => axiosSecure.put(`/admin/menu/types/${item.id}/label`, { labelId }),
+            `${item.name} is now under ${label?.name || 'that label'}`,
+        );
+    };
+
+    const handleMove = async (item, value) => {
+        const target = menuCategory(Number(value));
+        if (!target || target.id === item.category?.id) return;
+        const yes = await confirm({
+            title: `Move ${item.name} to ${categoryPath(target)}?`,
+            description: 'Its products, stock and orders stay as they are; they just show under the new category (and its series page). It goes under the new category\'s default menu label.',
+            confirmLabel: 'Move',
+            tone: 'neutral',
+        });
+        if (!yes) return;
+        saveMenu(
+            item,
+            () => axiosSecure.put(`/admin/menu/types/${item.id}/category`, { categoryId: target.id }),
+            `${item.name} moved to ${categoryPath(target)}`,
+        );
     };
 
     const axiosSecure = useAxiosSecure();
@@ -177,6 +216,7 @@ const ProductType = () => {
 
             setEditNameItemId(-1);
             refetch();
+            refreshMenu();
         } catch (error) {
             console.error(error);
             Swal.fire('Error', 'Failed to update name.', 'error');
@@ -199,7 +239,7 @@ const ProductType = () => {
         <AdminPage title="Product types">
             <PageHeader
                 title="Product types"
-                description="Rename product types, update their size charts, choose their menu group (Elite or Regular), or remove them."
+                description="Rename product types, update their size charts, move them to another category, choose their menu label (set up labels on the Categories page), or remove them."
                 actions={
                     <Button variant="primary" icon={<FiPlus />} href="/admin/add/add-product-type">
                         Add product type
@@ -228,8 +268,8 @@ const ProductType = () => {
                         <Th className="w-16">ID</Th>
                         <Th>Name</Th>
                         <Th>Size chart</Th>
-                        <Th>Parent categories</Th>
-                        <Th>Menu group</Th>
+                        <Th>Category</Th>
+                        <Th>Menu label</Th>
                         <Th align="right">Actions</Th>
                     </THead>
                     <TBody>
@@ -326,27 +366,43 @@ const ProductType = () => {
                                     </Td>
 
                                     {/* parent categories  */}
-                                    <Td nowrap className="text-gray-600">
-                                        {[item.category?.category?.name, item.category?.name].filter(Boolean).join(' › ') || '—'}
-                                    </Td>
-
-                                    {/* menu group (ELITE / REGULAR heading) */}
                                     <Td nowrap>
                                         <Select
                                             size="sm"
-                                            width="w-32"
-                                            value={item.isPremium ? 'elite' : 'regular'}
-                                            onValueChange={(value) => handleGroupChange(item, value)}
-                                            disabled={savingGroupId === item.id}
-                                            aria-label={`Menu group for ${item.name}`}
+                                            width="w-64"
+                                            value={item.category?.id ?? ''}
+                                            onValueChange={(value) => handleMove(item, value)}
+                                            disabled={savingMenuId === item.id || menuCategories.length === 0}
+                                            aria-label={`Category of ${item.name}`}
                                         >
-                                            <option value="elite">Elite</option>
-                                            <option value="regular">Regular</option>
+                                            {!item.category && <option value="">—</option>}
+                                            {menuCategories.map((c) => (
+                                                <option key={c.id} value={c.id}>{categoryPath(c)}</option>
+                                            ))}
                                         </Select>
-                                        {item.category && !item.category.isEnablePremium && (
-                                            <p className="mt-1 text-xs text-gray-400">
-                                                Headings off for {item.category.name}
-                                            </p>
+                                    </Td>
+
+                                    {/* menu label (heading it is listed under) */}
+                                    <Td nowrap>
+                                        {(menuCategory(item.category?.id)?.labels || []).length === 0 ? (
+                                            <span className="text-xs text-gray-400">
+                                                No labels in {item.category?.name || 'its category'}
+                                            </span>
+                                        ) : (
+                                            <Select
+                                                size="sm"
+                                                width="w-40"
+                                                value={shownLabelId(item) ?? ''}
+                                                onValueChange={(value) => handleLabelChange(item, value)}
+                                                disabled={savingMenuId === item.id}
+                                                aria-label={`Menu label for ${item.name}`}
+                                            >
+                                                {menuCategory(item.category.id).labels.map((l) => (
+                                                    <option key={l.id} value={l.id}>
+                                                        {l.name}{l.isDefault ? ' (default)' : ''}
+                                                    </option>
+                                                ))}
+                                            </Select>
                                         )}
                                     </Td>
                                     <Td nowrap align="right">
@@ -366,6 +422,7 @@ const ProductType = () => {
                 </Table>
             </TableCard>
 
+            {confirmDialog}
             {/* Image Modal */}
             <Modal open={isShowImage} onClose={closeImageModal} title="Size chart" size="xl">
                 <img src={imageToShow} alt="Size chart" className="mx-auto max-h-[70vh] w-auto rounded-lg object-contain" />

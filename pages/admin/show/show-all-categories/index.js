@@ -3,6 +3,11 @@ import Swal from "sweetalert2";
 import { FiCheck, FiEdit2, FiEye, FiEyeOff, FiFolder, FiPlus, FiTrash2, FiX } from "react-icons/fi";
 import useAxiosSecure from "../../../../Hooks/useAxiosSecure";
 import useLoadSubCategories from "../../../../Hooks/useLoadSubCategories";
+import useMenuManage from "../../../../Hooks/useMenuManage";
+import useConfirm from "../../../../components/Admin/useConfirm";
+import LabelsEditor from "../../../../components/Admin/LabelsEditor";
+import toast from "react-hot-toast";
+import { FiTag } from "react-icons/fi";
 import { useAdminAccess } from "../../../../Contexts/AdminAccessContext";
 import { P } from "../../../../utils/adminAccess";
 import {
@@ -40,22 +45,38 @@ const ShowAllCategories = () => {
     const [nameEdits, setNameEdits] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedParent, setSelectedParent] = useState('');
-    const [savingSplitId, setSavingSplitId] = useState(null);
+    const { series: allSeries, groups, categories: menuCategories, refresh: refreshMenu } = useMenuManage();
+    const [confirm, confirmDialog] = useConfirm();
+    const [labelsForId, setLabelsForId] = useState(null);
+    const [movingId, setMovingId] = useState(null);
 
-    // Menu headings: with the split on, the site menu lists this category's
-    // product types under ELITE and REGULAR (set per type on Product types).
-    const handleSplitChange = async (cat, value) => {
-        const isEnablePremium = value === 'split';
-        if (isEnablePremium === !!cat.isEnablePremium) return;
-        setSavingSplitId(cat.id);
+    const menuCategory = (id) => menuCategories.find((c) => c.id === id);
+    // "Adults (Men)": two series can share a name.
+    const seriesName = (s) => {
+        const group = groups.find((g) => g.id === s?.navGroupId);
+        return s ? (group ? `${s.name} (${group.name})` : s.name) : '';
+    };
+
+    // A category to another series, with its labels and product types.
+    const handleMove = async (cat, value) => {
+        const target = allSeries.find((s) => s.id === Number(value));
+        if (!target || target.id === cat.category?.id) return;
+        const yes = await confirm({
+            title: `Move ${cat.name} to ${seriesName(target)}?`,
+            description: `Its product types, their products and its menu labels go with it. Its products then show on ${seriesName(target)}'s page instead of ${cat.category?.name || 'its current series'}'s.`,
+            confirmLabel: 'Move',
+            tone: 'neutral',
+        });
+        if (!yes) return;
+        setMovingId(cat.id);
         try {
-            await axiosSecure.put(`/admin/update-sub-category-elite-split/${cat.id}`, { isEnablePremium });
-            await refetch();
+            await axiosSecure.put(`/admin/menu/categories/${cat.id}/series`, { seriesId: target.id });
+            await Promise.all([refetch(), refreshMenu()]);
+            toast.success(`${cat.name} moved to ${seriesName(target)}`);
         } catch (error) {
-            console.error(error);
-            Swal.fire("Not saved", getErrorMessage(error, "Couldn't change the menu headings. Please try again."), "error");
+            Swal.fire("Not moved", getErrorMessage(error, "Please try again."), "error");
         } finally {
-            setSavingSplitId(null);
+            setMovingId(null);
         }
     };
 
@@ -140,9 +161,10 @@ const ShowAllCategories = () => {
             await Swal.fire("Updated!", "Category name updated successfully.", "success");
             setEditId(null);
             refetch();
+            refreshMenu();
         } catch (error) {
             console.error(error);
-            Swal.fire("Error", "Failed to update category.", "error");
+            Swal.fire("Error", getErrorMessage(error, "Failed to update category."), "error");
         }
     };
 
@@ -167,7 +189,7 @@ const ShowAllCategories = () => {
         <AdminPage title="Categories">
             <PageHeader
                 title="Categories"
-                description="Rename, enable or disable, and remove categories. Menu headings: choose Elite / Regular to split a category's product types under those two headings in the site menu."
+                description="Rename, move to another series, enable or disable, and remove categories. Menu labels: headings like Elite and Regular that split a category's product types in the site menu."
                 actions={
                     <Button variant="primary" icon={<FiPlus />} href="/admin/add/add-category">
                         Add category
@@ -237,8 +259,8 @@ const ShowAllCategories = () => {
                         </Th>
                         <Th className="w-16">ID</Th>
                         <Th>Name</Th>
-                        <Th>Parent</Th>
-                        <Th>Menu headings</Th>
+                        <Th>Series</Th>
+                        <Th>Menu labels</Th>
                         <Th>Status</Th>
                         <Th align="right">Actions</Th>
                     </THead>
@@ -299,19 +321,39 @@ const ShowAllCategories = () => {
                                                 <span className="font-medium text-gray-900">{cat.name}</span>
                                             )}
                                         </Td>
-                                        <Td nowrap className="text-gray-600">{cat.category?.name || "—"}</Td>
                                         <Td nowrap>
                                             <Select
                                                 size="sm"
-                                                width="w-40"
-                                                value={cat.isEnablePremium ? 'split' : 'single'}
-                                                onValueChange={(value) => handleSplitChange(cat, value)}
-                                                disabled={savingSplitId === cat.id}
-                                                aria-label={`Menu headings for ${cat.name}`}
+                                                width="w-52"
+                                                value={cat.category?.id ?? ''}
+                                                onValueChange={(value) => handleMove(cat, value)}
+                                                disabled={movingId === cat.id || allSeries.length === 0}
+                                                aria-label={`Series of ${cat.name}`}
                                             >
-                                                <option value="single">One list</option>
-                                                <option value="split">Elite / Regular</option>
+                                                {!cat.category && <option value="">—</option>}
+                                                {allSeries.map((s) => (
+                                                    <option key={s.id} value={s.id}>{seriesName(s)}</option>
+                                                ))}
                                             </Select>
+                                        </Td>
+                                        <Td>
+                                            <div className="flex flex-wrap items-center gap-1">
+                                                {(menuCategory(cat.id)?.labels || []).length === 0 ? (
+                                                    <span className="text-xs text-gray-400">None</span>
+                                                ) : (
+                                                    menuCategory(cat.id).labels.map((label) => (
+                                                        <Badge key={label.id} tone={label.isDefault ? 'info' : 'neutral'}>
+                                                            {label.name}{label.isDefault ? ' (default)' : ''}
+                                                        </Badge>
+                                                    ))
+                                                )}
+                                                <IconButton
+                                                    label="Edit menu labels"
+                                                    size="sm"
+                                                    icon={<FiTag />}
+                                                    onClick={() => setLabelsForId(cat.id)}
+                                                />
+                                            </div>
                                         </Td>
                                         <Td nowrap>
                                             {isActive ? (
@@ -358,6 +400,15 @@ const ShowAllCategories = () => {
                     </TBody>
                 </Table>
             </TableCard>
+            {confirmDialog}
+            <LabelsEditor
+                open={labelsForId != null && Boolean(menuCategory(labelsForId))}
+                category={menuCategory(labelsForId)}
+                seriesName={seriesName(allSeries.find((s) => s.id === menuCategory(labelsForId)?.seriesId))}
+                onClose={() => setLabelsForId(null)}
+                onChanged={refreshMenu}
+                canDelete={canDelete}
+            />
         </AdminPage>
     );
 

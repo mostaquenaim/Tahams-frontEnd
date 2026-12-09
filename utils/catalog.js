@@ -1,20 +1,15 @@
 // Storefront listing URLs (/categories/<slug>): what each one contains, and
-// the links the navbar/drawer use to reach them.
+// the links the menu uses to reach them. Every slug is data (docs/MENU.md in
+// the backend): a series' slug, a menu group's slug, or an old slug kept
+// after a rename (aliases), so earlier links keep working.
 //
-//   /categories/winter-26   a category ("Winter%2026" still works)
-//   /categories/men         every category shown under that gender
-//   /categories/lumina-by-tahams   the same for women ("women" still works)
-//   /categories/men-kids    one gender's half of a category name both share
-//   /categories/tahams-little-star   kids and toddler, boys and girls
+//   /categories/winter-26          a series ("Winter%2026" still works)
+//   /categories/men-adults         a series whose name another one shares
+//   /categories/lumina-by-tahams   a menu group: all its series ("women" too)
+//   /categories/men-toddler        an old slug of "Toddler - Boys"
 
 import { pscsInOrder } from './variants';
-import {
-  LITTLE_STAR,
-  genderLabel,
-  isLittleStar,
-  littleStarLabel,
-  littleStarOrder,
-} from './storeLabels';
+import { ageBadges } from './storeLabels';
 
 export const slugify = (name) =>
   String(name ?? '')
@@ -23,53 +18,8 @@ export const slugify = (name) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
 
-// The grown-up categories of a gender; kids' ones are in Tahams Little Star.
-const belongsToGender = (cat, genderSlug) =>
-  Boolean(
-    cat.isGenderVaried &&
-      !isLittleStar(cat) &&
-      ((genderSlug === 'men' && cat.isForMen) ||
-        (genderSlug === 'women' && cat.isForWomen)),
-  );
-
-// "Kids" etc. exist once for men and once for women, so their links carry the
-// gender.
-export const categorySlug = (cat) => {
-  const slug = slugify(cat.name);
-  if (cat.isGenderVaried && cat.isForMen !== cat.isForWomen) {
-    return `${cat.isForMen ? 'men' : 'women'}-${slug}`;
-  }
-  return slug;
-};
-
+export const categorySlug = (cat) => cat?.slug || slugify(cat?.name);
 export const categoryHref = (cat) => `/categories/${categorySlug(cat)}`;
-export const genderHref = (gender) =>
-  `/categories/${slugify(genderLabel(gender.name))}`;
-export const littleStarHref = `/categories/${LITTLE_STAR.slug}`;
-
-// The menu's entries before the plain categories (desktop and phone): each
-// gender with its grown-up categories, then Tahams Little Star with the
-// kids' ones. items: [{ cat, label }]
-export const menuGroups = (genders = [], categories = []) => {
-  const groups = genders.map((gender) => ({
-    key: `gender-${gender.id ?? gender.name}`,
-    label: genderLabel(gender.name),
-    href: genderHref(gender),
-    items: categories
-      .filter((cat) => belongsToGender(cat, slugify(gender.name)))
-      .map((cat) => ({ cat, label: cat.name })),
-  }));
-  const kids = categories.filter(isLittleStar).sort(littleStarOrder);
-  if (kids.length > 0) {
-    groups.push({
-      key: 'little-star',
-      label: LITTLE_STAR.name,
-      href: littleStarHref,
-      items: kids.map((cat) => ({ cat, label: littleStarLabel(cat) })),
-    });
-  }
-  return groups;
-};
 
 // "Winter 26" -> "winter"; null for names that don't end in a year.
 const seasonOf = (name) => {
@@ -78,8 +28,9 @@ const seasonOf = (name) => {
 };
 
 // What a /categories/<param> URL lists, or null if nothing matches.
-// `names` are the categories to load; `includes(main, sub)` says whether a
-// product's (category, sub-category) pair belongs on the page.
+// `categories` are the series (GET /admin/view-product-categories, each with
+// its navGroup). `names` are the series to load; `includes(main, sub)` says
+// whether a product's (series, category) pair belongs on the page.
 export const resolveListing = (param, categories) => {
   const slug = slugify(param);
   if (!slug) return null;
@@ -95,54 +46,63 @@ export const resolveListing = (param, categories) => {
     };
   };
 
-  // Before the names: a category is also called "Tahams Little Star".
-  if (slug === LITTLE_STAR.slug) {
-    const kids = categories.filter(isLittleStar);
-    if (kids.length > 0) return listing(LITTLE_STAR.name, slug, kids);
-  }
+  // One series' page title: its name, with its group's in front when
+  // another series has the same name ("Men Adults", "Lumina by Tahams Adults").
+  const seriesTitle = (cat) => {
+    const shared = categories.some(
+      (other) => other.id !== cat.id && slugify(other.name) === slugify(cat.name),
+    );
+    return shared && cat.navGroup?.name ? `${cat.navGroup.name} ${cat.name}` : cat.name;
+  };
 
-  const named = categories.filter((cat) => slugify(cat.name) === slug);
-  if (named.length > 0) {
-    const result = listing(named[0].name, slug, named);
-
-    // A season collection ("Winter 26") also lists what other categories
-    // keep under a sub-category of that season ("Bigboss > Winter").
-    const season = seasonOf(named[0].name);
+  // A season collection ("Winter 26") also lists what the gender series
+  // keep under a category of that season ("Bigboss > Winter").
+  const withSeason = (result, cat) => {
+    const season = seasonOf(cat.name);
     if (!season) return result;
     const own = result.includes;
-    const seasonal = categories.filter((cat) => cat.isGenderVaried);
+    const seasonal = categories.filter((c) => c.isGenderVaried);
     return {
       ...result,
       names: [...new Set([...result.names, ...seasonal.map((c) => c.name)])],
       includes: (main, sub) =>
         own(main) || (main?.isGenderVaried && slugify(sub?.name) === season),
     };
-  }
+  };
 
-  for (const gender of ['Men', 'Women']) {
-    const genderSlug = slugify(gender);
-    const label = genderLabel(gender);
-    const labelSlug = slugify(label); // "lumina-by-tahams"
-    const cats = categories.filter((cat) => belongsToGender(cat, genderSlug));
-    // Old /categories/women links still work; the page's own URL is the
-    // new name.
-    if ((slug === genderSlug || slug === labelSlug) && cats.length > 0) {
-      return listing(label, labelSlug, cats);
-    }
-    // Per-gender links (/categories/women-adults, /categories/men-toddler)
-    // keep their URLs.
-    const one = categories.filter(
-      (cat) =>
-        cat.isGenderVaried &&
-        (genderSlug === 'men' ? cat.isForMen : cat.isForWomen) &&
-        `${genderSlug}-${slugify(cat.name)}` === slug,
+  const groups = new Map();
+  categories.forEach((cat) => {
+    if (cat.navGroup) groups.set(cat.navGroup.id, cat.navGroup);
+  });
+  // A group's page: its series that are in the menu.
+  const groupListing = (group) =>
+    listing(
+      group.name,
+      group.slug,
+      categories.filter((cat) => cat.navGroup?.id === group.id && !cat.hideInMenu),
     );
-    if (one.length > 0) {
-      const title = isLittleStar(one[0])
-        ? littleStarLabel(one[0])
-        : `${label} ${one[0].name}`;
-      return listing(title, slug, one);
-    }
+
+  // 1. a series' own slug
+  const own = categories.find((cat) => categorySlug(cat) === slug);
+  if (own) return withSeason(listing(seriesTitle(own), slug, [own]), own);
+
+  // 2. a menu group
+  const group = [...groups.values()].find((g) => g.slug === slug);
+  if (group) return groupListing(group);
+
+  // 3. a series name ("/categories/adults" lists every "Adults")
+  const named = categories.filter((cat) => slugify(cat.name) === slug);
+  if (named.length > 0) return withSeason(listing(named[0].name, slug, named), named[0]);
+
+  // 4. old slugs: a group's ("women"), then series' ("men-toddler")
+  const oldGroup = [...groups.values()].find((g) => (g.aliases || []).includes(slug));
+  if (oldGroup) return groupListing(oldGroup);
+  const old = categories.filter((cat) => (cat.aliases || []).includes(slug));
+  if (old.length === 1) return listing(seriesTitle(old[0]), slug, old);
+  if (old.length > 1) {
+    // an old name both shared ("toddler" -> "Toddler")
+    const title = slug.replace(/-/g, ' ').replace(/^\p{L}/u, (c) => c.toUpperCase());
+    return listing(title, slug, old);
   }
 
   return null;
@@ -188,6 +148,9 @@ export const toCardProduct = (product) => ({
   priceFrom: product.priceFrom ?? null,
   priceTo: product.priceTo ?? null,
   thumbImage: product.thumbImage ?? null,
+  // "Kids" / "Toddler" photo badges; worked out here because the card's
+  // pscs below keep only the product type id
+  ageBadges: ageBadges(product),
   color: product.color ? { id: product.color.id, name: product.color.name } : null,
   productPictures: (product.productPictures || [])
     .slice(0, 1)

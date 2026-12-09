@@ -12,7 +12,6 @@
 
 import { compareSizes, sortSizes } from './sizeOrder';
 import { shownPrice } from './pricing';
-import { genderLabel, isLittleStar, littleStarLabel } from './storeLabels';
 
 export const productColours = (product) =>
   Array.isArray(product?.colours) ? product.colours : [];
@@ -166,17 +165,18 @@ export const typeWithMostInStock = (product, colour, types) => {
   return best;
 };
 
-// Product type label for the shopper: "Adults, Men", "Bigboss, Lumina by
-// Tahams", "Kids - Girls" (its series and gender, storefront names from
-// utils/storeLabels.js). When two types would read the same, their own
-// names tell them apart: "Bigboss Tees (Bigboss, Men)".
+// Product type label for the shopper: its series ("Kids - Girls"), plus its
+// menu group when the product's types are in different groups ("Adults,
+// Men" / "Adults, Lumina by Tahams"). When two types would still read the
+// same, their own names tell them apart: "Bigboss Tees (Bigboss, Men)".
 export const typeLabel = (type, allTypes = []) => {
+  const groupOf = (t) => t?.category?.category?.navGroup?.id ?? null;
+  const mixedGroups = new Set([type, ...allTypes].map(groupOf)).size > 1;
   const base = (t) => {
     const series = t?.category?.category;
     if (!series?.name) return t?.name || '';
-    if (!series.isGenderVaried) return series.name;
-    if (isLittleStar(series)) return littleStarLabel(series);
-    return `${series.name}, ${genderLabel(series.isForMen ? 'Men' : 'Women')}`;
+    const group = series.navGroup?.name;
+    return mixedGroups && group ? `${series.name}, ${group}` : series.name;
   };
   const label = base(type);
   const clash = allTypes.some((t) => t.id !== type.id && base(t) === label);

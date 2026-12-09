@@ -11,7 +11,10 @@ import {
 } from '../../../components/Admin';
 import { pick, randomLabel } from '../../../utils/devRandom';
 
+// Two series can share a name ("Adults" for Men and for Lumina by Tahams):
+// show the menu group too.
 const genderSuffix = (item) => {
+  if (item?.navGroup?.name) return ` (${item.navGroup.name})`;
   if (!item?.isGenderVaried) return '';
   if (item.isForMen) return ' (Men)';
   if (item.isForWomen) return ' (Women)';
@@ -49,7 +52,8 @@ const AddCategory = () => {
     try {
       await axiosSecure.post('/admin/add-subCategory', {
         name: trimmed,
-        categoryName: selectedSeries.name,
+        // by id: a name could match two series
+        categoryId: selectedSeries.id,
       });
       setName('');
       setSuccess(`"${trimmed}" was added to ${selectedSeries.name}.`);
