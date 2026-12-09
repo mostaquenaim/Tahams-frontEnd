@@ -6,6 +6,9 @@ import useLoadSeries from '../../../../Hooks/useLoadSeries';
 import { useAdminAccess } from '../../../../Contexts/AdminAccessContext';
 import { P } from '../../../../utils/adminAccess';
 import { handleUploadWithCloudinary } from '/components/Images/AddImageToCloudinary';
+import toast from 'react-hot-toast';
+import { FiEye, FiEyeOff } from 'react-icons/fi';
+import useMenuManage from '../../../../Hooks/useMenuManage';
 import {
   AdminPage,
   Badge,
@@ -15,6 +18,7 @@ import {
   Input,
   PageHeader,
   SearchInput,
+  Select,
   SkeletonRows,
   TBody,
   THead,
@@ -25,18 +29,29 @@ import {
   Td,
   Th,
   Tr,
+  getErrorMessage,
 } from '../../../../components/Admin';
-
-const getAudience = (series) => {
-  if (series.isForMen && !series.isForWomen) return 'Men';
-  if (!series.isForMen && series.isForWomen) return 'Women';
-  return null;
-};
 
 const ShowAllSeries = () => {
   const axiosSecure = useAxiosSecure();
   const [series, refetch, isPending] = useLoadSeries();
+  const { groups, refresh: refreshMenu } = useMenuManage();
   const canDelete = useAdminAccess().can(P.CATALOG_DELETE);
+  const [menuSavingId, setMenuSavingId] = useState(null);
+
+  // Menu group (or none) and shown / hidden in the site menu.
+  const saveMenu = async (cat, change, done) => {
+    setMenuSavingId(cat.id);
+    try {
+      await axiosSecure.put(`/admin/menu/series/${cat.id}`, change);
+      await Promise.all([refetch(), refreshMenu()]);
+      toast.success(done);
+    } catch (err) {
+      Swal.fire('Not saved', getErrorMessage(err, 'Please try again.'), 'error');
+    } finally {
+      setMenuSavingId(null);
+    }
+  };
 
   const [editId, setEditId] = useState(null);
   const [savingId, setSavingId] = useState(null);
@@ -146,8 +161,9 @@ const ShowAllSeries = () => {
         filename: imageLink,
       });
 
-      await Swal.fire('Updated!', 'Category updated successfully.', 'success');
+      await Swal.fire('Updated!', 'Series updated successfully.', 'success');
       setEditId(null);
+      refreshMenu();
 
       // Clean up
       if (imagePreview[id] && imagePreview[id].startsWith('blob:')) {
@@ -159,7 +175,7 @@ const ShowAllSeries = () => {
       refetch();
     } catch (err) {
       console.error(err);
-      Swal.fire('Error', 'Failed to update category.', 'error');
+      Swal.fire('Error', getErrorMessage(err, 'Failed to update the series.'), 'error');
     } finally {
       setSavingId(null);
     }
@@ -174,7 +190,7 @@ const ShowAllSeries = () => {
     <AdminPage title="Series">
       <PageHeader
         title="Series"
-        description="Rename series, change their cover image, or remove them."
+        description="Rename series, change their cover image, choose their menu group, show or hide them in the site menu, or remove them. A hidden series keeps its own page."
         actions={
           <Button
             variant="primary"
@@ -207,14 +223,16 @@ const ShowAllSeries = () => {
             <Th className="w-16">ID</Th>
             <Th>Image</Th>
             <Th>Name</Th>
+            <Th>Menu group</Th>
+            <Th>In menu</Th>
             <Th align="right">Actions</Th>
           </THead>
           <TBody>
             {isPending ? (
-              <SkeletonRows rows={6} cols={4} />
+              <SkeletonRows rows={6} cols={6} />
             ) : filteredSeries.length === 0 ? (
               <TableEmpty
-                colSpan={4}
+                colSpan={6}
                 icon={<FiList />}
                 title="No series found"
                 description={
@@ -230,7 +248,6 @@ const ShowAllSeries = () => {
                   isEditing && imagePreview[cat.id]?.startsWith('blob:')
                     ? imagePreview[cat.id]
                     : cat?.filename;
-                const audience = getAudience(cat);
 
                 return (
                   <Tr key={cat.id}>
@@ -289,9 +306,55 @@ const ShowAllSeries = () => {
                           <span className="font-medium text-gray-900">
                             {cat.name}
                           </span>
-                          {audience && <Badge tone="info">{audience}</Badge>}
                         </div>
                       )}
+                    </Td>
+
+                    {/* Menu group */}
+                    <Td nowrap>
+                      <Select
+                        size="sm"
+                        width="w-48"
+                        value={cat.navGroupId ?? ''}
+                        disabled={menuSavingId === cat.id}
+                        onValueChange={(value) => {
+                          const navGroupId = value === '' ? null : Number(value);
+                          if (navGroupId === (cat.navGroupId ?? null)) return;
+                          const group = groups.find((g) => g.id === navGroupId);
+                          saveMenu(
+                            cat,
+                            { navGroupId },
+                            group ? `${cat.name} is now under ${group.name}` : `${cat.name} is no longer in a group`,
+                          );
+                        }}
+                        aria-label={`Menu group for ${cat.name}`}
+                      >
+                        <option value="">No group</option>
+                        {groups.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Td>
+
+                    {/* Shown in the site menu */}
+                    <Td nowrap>
+                      <div className="flex items-center gap-1">
+                        {cat.hideInMenu ? <Badge>Hidden</Badge> : <Badge tone="success" dot>Shown</Badge>}
+                        <IconButton
+                          label={cat.hideInMenu ? 'Show in menu' : 'Hide from menu'}
+                          icon={cat.hideInMenu ? <FiEye /> : <FiEyeOff />}
+                          disabled={menuSavingId === cat.id}
+                          onClick={() =>
+                            saveMenu(
+                              cat,
+                              { hideInMenu: !cat.hideInMenu },
+                              cat.hideInMenu ? `${cat.name} is in the menu again` : `${cat.name} is hidden from the menu`,
+                            )
+                          }
+                        />
+                      </div>
                     </Td>
 
                     {/* Action Column */}

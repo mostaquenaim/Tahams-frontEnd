@@ -1,10 +1,5 @@
 import { DrawerContext } from '/Contexts/DrawerProvider';
-import {
-  useNavSubCategories,
-  splitEliteRegular,
-  useNavSubSubCategories,
-} from '/Hooks/useNavSubCategories';
-import { categoryHref, menuGroups } from '/utils/catalog';
+import { categoryHref } from '/utils/catalog';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -92,36 +87,23 @@ const GroupLabel = ({ children }) => (
   </li>
 );
 
-// One collapsible sub-category inside a category panel.
-const SubCategorySection = ({ sub, defaultOpen }) => {
+// One collapsible category inside a series panel: its product types, under
+// its labels ("Elite", "Regular") when it has any.
+const SubCategorySection = ({ category, defaultOpen }) => {
   const [open, setOpen] = useState(defaultOpen);
-  const { regular, printed, isPending, isError } = useNavSubSubCategories(sub.id, open);
 
-  let body;
-  if (isPending) body = <Loading />;
-  else if (isError) body = <p className="py-3 pl-9 text-sm text-gray-400">Couldn&apos;t load. Try again.</p>;
-  else if (sub.isEnablePremium) {
-    const { elite, standard } = splitEliteRegular(regular, printed);
-    body = (
-      <ul className="pb-2">
-        {elite.length > 0 && <GroupLabel>Elite</GroupLabel>}
-        <LeafLinks items={elite} />
-        {standard.length > 0 && <GroupLabel>Regular</GroupLabel>}
-        <LeafLinks items={standard} />
-      </ul>
-    );
-  } else {
-    body = (
-      <ul className="pb-2">
-        <LeafLinks items={regular} />
-        {printed.length > 0 && <GroupLabel>Printed</GroupLabel>}
-        <LeafLinks items={printed} />
-      </ul>
-    );
-  }
+  const body = (
+    <ul className="pb-2">
+      {category.sections.map((section) => (
+        <React.Fragment key={section.label ?? 'all'}>
+          {section.label && <GroupLabel>{section.label}</GroupLabel>}
+          <LeafLinks items={section.types} />
+        </React.Fragment>
+      ))}
+    </ul>
+  );
 
-  const isEmpty =
-    !isPending && !isError && regular.length === 0 && printed.length === 0;
+  const isEmpty = category.sections.every((section) => section.types.length === 0);
 
   return (
     <li className="border-b border-gray-100 last:border-b-0">
@@ -131,7 +113,7 @@ const SubCategorySection = ({ sub, defaultOpen }) => {
         className={ROW_CLASS}
         aria-expanded={open}
       >
-        <span className="truncate">{sub.name}</span>
+        <span className="truncate">{category.name}</span>
         <ChevronDown
           size={18}
           className={`flex-none text-gray-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
@@ -158,46 +140,38 @@ const ShopAllLink = ({ href, name }) => (
   </div>
 );
 
-// label: what the menu calls it ("Kids - Boys"), else its name.
-const CategoryPanel = ({ cat, label }) => {
-  const { subCategories, isPending, isError } = useNavSubCategories(cat.id);
+// A series (from Hooks/useMenu.js): picture, "Shop all", its categories.
+const SeriesPanel = ({ series }) => {
   const [imgOk, setImgOk] = useState(true);
 
   return (
     <div>
-      {cat.filename && imgOk && (
+      {series.filename && imgOk && (
         <div className="px-5 pt-4">
           <img
-            src={cat.filename}
-            alt={label || cat.name}
+            src={series.filename}
+            alt={series.name}
             className="h-32 w-full rounded-xl bg-gray-100 object-cover"
             onError={() => setImgOk(false)}
           />
         </div>
       )}
-      <ShopAllLink href={categoryHref(cat)} name={label || cat.name} />
-      {isPending ? (
-        <Loading />
-      ) : isError ? (
-        <p className="px-5 py-6 text-sm text-gray-400">Couldn&apos;t load this menu.</p>
-      ) : (
-        <ul className="mt-3 border-t border-gray-100">
-          {subCategories.map((sub) => (
-            <SubCategorySection
-              key={sub.id}
-              sub={sub}
-              defaultOpen={subCategories.length === 1}
-            />
-          ))}
-        </ul>
-      )}
+      <ShopAllLink href={categoryHref(series)} name={series.name} />
+      <ul className="mt-3 border-t border-gray-100">
+        {series.categories.map((category) => (
+          <SubCategorySection
+            key={category.id}
+            category={category}
+            defaultOpen={series.categories.length === 1}
+          />
+        ))}
+      </ul>
     </div>
   );
 };
 
 const LeftDrawer = ({
-  categories = [],
-  genders = [],
+  menuEntries = [],
   isPending,
   user,
   authLoading,
@@ -207,9 +181,8 @@ const LeftDrawer = ({
   const { isLeftDrawerOpen, setIsLeftDrawerOpen } = useContext(DrawerContext);
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  // Navigation stack: [{ type: 'root' }, { type: 'group', item }, { type: 'category', item, label }]
-  // (a group from utils/catalog.js menuGroups: Men, Lumina by Tahams,
-  // Tahams Little Star).
+  // Navigation stack: [{ type: 'root' }, { type: 'group', item }, { type: 'category', item }]
+  // (a menu group or a series from Hooks/useMenu.js).
   const [stack, setStack] = useState([{ type: 'root' }]);
   const [direction, setDirection] = useState('forward');
   const scrollRef = useRef(null);
@@ -293,11 +266,6 @@ const LeftDrawer = ({
 
   const view = stack[stack.length - 1];
 
-  const groups = menuGroups(genders, categories);
-
-  const shopCategories = categories.filter(
-    (cat) => cat.name !== 'Customize' && !cat.isGenderVaried,
-  );
 
   const renderRoot = () => (
     <>
@@ -319,25 +287,17 @@ const LeftDrawer = ({
         <Loading />
       ) : (
         <ul>
-          {groups.map((group) => (
+          {menuEntries.map((entry) => (
             <DrillRow
-              key={group.key}
+              key={`${entry.kind}-${entry.id}`}
               onClick={() =>
                 push({
-                  type: 'group',
-                  item: { ...group, id: group.key, name: group.label },
+                  type: entry.kind === 'group' ? 'group' : 'category',
+                  item: { ...entry, id: `${entry.kind}-${entry.id}` },
                 })
               }
             >
-              {group.label}
-            </DrillRow>
-          ))}
-          {shopCategories.map((cat) => (
-            <DrillRow
-              key={`c-${cat.id}`}
-              onClick={() => push({ type: 'category', item: cat })}
-            >
-              {cat.name}
+              {entry.name}
             </DrillRow>
           ))}
         </ul>
@@ -397,18 +357,18 @@ const LeftDrawer = ({
   );
 
   const renderGroup = (group) =>
-    group.items.length === 0 ? (
+    group.series.length === 0 ? (
       <p className="px-5 py-8 text-center text-sm text-gray-400">Coming soon</p>
     ) : (
       <>
-        <ShopAllLink href={group.href} name={group.label} />
+        <ShopAllLink href={`/categories/${group.slug}`} name={group.name} />
         <ul className="pt-2">
-          {group.items.map(({ cat, label }) => (
+          {group.series.map((series) => (
             <DrillRow
-              key={`gc-${cat.id}`}
-              onClick={() => push({ type: 'category', item: cat, label })}
+              key={`gs-${series.id}`}
+              onClick={() => push({ type: 'category', item: series })}
             >
-              {label}
+              {series.name}
             </DrillRow>
           ))}
         </ul>
@@ -481,9 +441,7 @@ const LeftDrawer = ({
           >
             {view.type === 'root' && renderRoot()}
             {view.type === 'group' && renderGroup(view.item)}
-            {view.type === 'category' && (
-              <CategoryPanel cat={view.item} label={view.label} />
-            )}
+            {view.type === 'category' && <SeriesPanel series={view.item} />}
           </div>
         </nav>
       </div>

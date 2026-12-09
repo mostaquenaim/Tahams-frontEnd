@@ -20,26 +20,23 @@ import NavIconLink, { NAV_ICON_BTN_CLASS } from './components/NavIconLink';
 import PromoBannerCarousel from '../Swiper/PromotionalBanner';
 
 // Hooks
-import useAxiosPublic from '../../Hooks/useAxiosPublic';
-import useLoadCats from '../../Hooks/useLoadCats';
+import useMenu from '../../Hooks/useMenu';
 import useCart from '../../Hooks/useCart';
-import { menuGroups } from '/utils/catalog';
 
 // Context
 import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import { DrawerContext } from '/Contexts/DrawerProvider';
 
 const NavBarCompRe = () => {
-  const axiosPublic = useAxiosPublic();
   const router = useRouter();
   const { user, logOut, loading: authLoading } = useContext(AuthContext);
-  const [categories, , isPending] = useLoadCats();
+  // groups and series, as the admin panel arranged them
+  const { entries: menuEntries, isPending } = useMenu();
   const [, cart] = useCart();
   const { setIsLeftDrawerOpen } = useContext(DrawerContext);
 
   // State
   const [searchBtn, setSearchBtn] = useState(false);
-  const [genders, setGenders] = useState([]);
 
   const [megaSuppressed, setMegaSuppressed] = useState(false);
 
@@ -66,18 +63,6 @@ const NavBarCompRe = () => {
       window.removeEventListener('mousemove', release);
     };
   }, [router.events]);
-
-  useEffect(() => {
-    const fetchGenders = async () => {
-      try {
-        const response = await axiosPublic.get('/admin/view-genders');
-        setGenders(Array.isArray(response.data) ? response.data : []);
-      } catch (error) {
-        console.error('Error fetching genders:', error);
-      }
-    };
-    fetchGenders();
-  }, [axiosPublic]);
 
   // Handlers
   const handleLogout = useCallback(async () => {
@@ -168,26 +153,15 @@ const NavBarCompRe = () => {
       {isPending ? (
         <li className="text-white/40">Loading menu…</li>
       ) : (
-        <>
-          {menuGroups(genders, categories || []).map((group) => (
-            <li key={group.key}>
-              <ListComponent
-                group={group}
-                ListStyle={ListStyle}
-              ></ListComponent>
-            </li>
-          ))}
-          {categories &&
-            categories.map(
-              (cat, index) =>
-                cat.name != 'Customize' &&
-                !cat.isGenderVaried && (
-                  <li key={`cat-${cat.id ?? index}`}>
-                    <ListComponent cat={cat} ListStyle={ListStyle}></ListComponent>
-                  </li>
-                ),
+        menuEntries.map((entry) => (
+          <li key={`${entry.kind}-${entry.id}`}>
+            {entry.kind === 'group' ? (
+              <ListComponent group={entry} ListStyle={ListStyle}></ListComponent>
+            ) : (
+              <ListComponent series={entry} ListStyle={ListStyle}></ListComponent>
             )}
-        </>
+          </li>
+        ))
       )}
     </>
   );
@@ -256,8 +230,7 @@ const NavBarCompRe = () => {
         <ResponsiveNavBar
           btn={searchBtn}
           fnc={setSearchBtn}
-          categories={categories}
-          genders={genders}
+          menuEntries={menuEntries}
           isPending={isPending}
           sideLinks={sideLinks}
           user={user}

@@ -1,73 +1,25 @@
-import React, { useEffect, useState } from 'react';
-import useAxiosPublic from '../../../../Hooks/useAxiosPublic';
-import { splitEliteRegular } from '../../../../Hooks/useNavSubCategories';
+import React from 'react';
 
-const ListListComponent = ({ sub, ListStyle }) => {
-    const axiosPublic = useAxiosPublic();
-
-    const [cats, setCats] = useState([]);
-    const [printedCats, setPrintedCats] = useState([]);
-
+// One category's product types in the desktop mega menu, under its labels
+// ("Elite", "Regular") when it has any (sections from useMenu).
+const ListListComponent = ({ category, ListStyle }) => {
     const xtraClass = 'opacity-80 text-sm';
-
-    useEffect(() => {
-        axiosPublic.get(`/admin/view-product-sub-sub-category/${sub.id}`)
-            .then(res => {
-                const all = res.data || [];
-                // console.log(res.data,'subcategories');
-
-                const printed = all.filter(cat =>
-                    cat.name.toLowerCase().includes('printed')
-                );
-
-                const nonPrinted = all
-                    .filter(cat =>
-                        !cat.name.toLowerCase().includes('printed')
-                    )
-                    .sort((a, b) =>
-                        a.name.localeCompare(b.name)
-                    );
-
-                setPrintedCats(printed);
-                // console.log(nonPrinted);
-                setCats(nonPrinted);
-            });
-    }, [axiosPublic, sub.id]);
-
-    const renderListItems = (items) =>
-        items.map(cat => (
-            <ListStyle
-                key={cat.id}
-                goto={`/products/${cat.id}`}
-                pageName={cat.name}
-                extraClass={xtraClass}
-            />
-        ));
-
-    const { elite, standard } = splitEliteRegular(cats, printedCats);
 
     return (
         <div className="space-y-3">
-            {sub.isEnablePremium ? (
-                <>
-                    {elite.length > 0 && <p className="text-sm underline">Elite</p>}
-                    {renderListItems(elite)}
-
-                    {standard.length > 0 && <p className="text-sm underline">Regular</p>}
-                    {renderListItems(standard)}
-                </>
-            ) : (
-                <>
-                    {renderListItems(cats)}
-
-                    {printedCats.length > 0 && (
-                        <>
-                            <p className="text-sm underline">Printed</p>
-                            {renderListItems(printedCats)}
-                        </>
-                    )}
-                </>
-            )}
+            {category.sections.map((section) => (
+                <React.Fragment key={section.label ?? 'all'}>
+                    {section.label && <p className="text-sm underline">{section.label}</p>}
+                    {section.types.map((type) => (
+                        <ListStyle
+                            key={type.id}
+                            goto={`/products/${type.id}`}
+                            pageName={type.name}
+                            extraClass={xtraClass}
+                        />
+                    ))}
+                </React.Fragment>
+            ))}
         </div>
     );
 };

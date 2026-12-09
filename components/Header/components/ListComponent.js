@@ -1,48 +1,16 @@
-import useAxiosPublic from '../../../Hooks/useAxiosPublic';
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { MdOutlineKeyboardArrowDown } from 'react-icons/md';
 import ListListComponent from './components/ListListComponent';
-import { categoryHref } from '/utils/catalog';
 
-// Either a category (`cat`, shown as `label` or its name) or a menu group
-// (`group` from utils/catalog.js menuGroups: Men, Lumina by Tahams, Tahams
-// Little Star) listing several categories.
-const ListComponent = ({
-  cat,
-  group,
-  label,
-  ListStyle,
-  isSide = false,
-  toggleDrawer,
-}) => {
-  const [subCategories, setSubCategories] = useState([]);
-  const [subCategoriesLength, setSubCategoriesLength] = useState(0);
-  const [imageUrl, setImageUrl] = useState(cat?.filename || '');
+// One top-row entry of the desktop menu (data from Hooks/useMenu.js):
+// either a menu group (`group`: its series, each opening its own list) or a
+// series (`series`: its categories with their product types). A series
+// inside a group shows no picture.
+const ListComponent = ({ series, group, ListStyle, isSide = false, inGroup = false }) => {
+  const [imageUrl, setImageUrl] = useState(series?.filename || '');
 
-  const axiosPublic = useAxiosPublic();
-
-  useEffect(() => {
-    if (group || !cat) return;
-    axiosPublic
-      .get(`/admin/view-product-sub-category/${cat.id}`)
-      .then((res) => {
-        setSubCategories(res.data);
-        setSubCategoriesLength(
-          res.data.filter((item) => item.isDisabled === false).length,
-        );
-        // console.log(res.data, "13");
-      });
-  }, []);
-
-  const List = ({
-    children,
-    parentClass,
-    parentName,
-    href,
-    isGenderVaried,
-    filename,
-  }) => {
+  const List = ({ children, parentClass, parentName, href }) => {
     const [openUl, setOpenUl] = useState(false);
 
     const handleOpenUl = (e) => {
@@ -56,9 +24,7 @@ const ListComponent = ({
       <div className={`${!isSide && parentClass}`}>
         {!isSide ? (
           <Link href={href} className="group">
-            <span
-              className={`hover:opacity-70 transition-opacity flex gap-1 items-center`}
-            >
+            <span className={`hover:opacity-70 transition-opacity flex gap-1 items-center`}>
               {parentName}
               <MdOutlineKeyboardArrowDown></MdOutlineKeyboardArrowDown>
             </span>
@@ -93,59 +59,39 @@ const ListComponent = ({
     );
   };
 
+  const item = group || series;
+
   return (
     <div className="">
       <List
         parentClass={isSide ? 'ulDrawerClass' : 'ulClass'}
-        parentName={group ? group.label : label || cat.name}
-        href={group ? group.href : categoryHref(cat)}
-        isSide={isSide}
-        isGenderVaried={group ? false : cat.isGenderVaried}
-        filename={!group && cat.isGenderVaried ? cat.filename : ''}
+        parentName={item.name}
+        href={`/categories/${item.slug}`}
       >
         {group ? (
-          group.items.map((item) => (
-            <ul key={item.cat.id}>
-              <ListComponent
-                isSide={isSide}
-                cat={item.cat}
-                label={item.label}
-                ListStyle={ListStyle}
-              ></ListComponent>
+          group.series.map((s) => (
+            <ul key={s.id}>
+              <ListComponent isSide={isSide} series={s} inGroup ListStyle={ListStyle}></ListComponent>
             </ul>
           ))
         ) : (
           <>
-            {cat?.filename && !cat?.isGenderVaried && (
+            {series.filename && !inGroup && (
               <ul>
                 <img
                   className={`hidden w-64 ${isSide ? 'hidden' : ' lg:flex'}`}
                   src={`${imageUrl}` || '/placeholder.jpg'}
-                  onError={() =>
-                    setImageUrl(
-                      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRtySoziKZsJLwj81PGIi1jMRBmzvaaiYWG1Q&s',
-                    )
-                  }
+                  alt={series.name}
+                  onError={() => setImageUrl('/placeholder.jpg')}
                 />
               </ul>
             )}
-            {subCategories.map(
-              (catItem, index) =>
-                // {
-                catItem.isDisabled == false && (
-                  <ul>
-                    <span className="flex gap-1 items-center pb-3 text-lg font-bold">
-                      {' '}
-                      {catItem.name}{' '}
-                    </span>
-                    <ListListComponent
-                      ListStyle={ListStyle}
-                      sub={catItem}
-                    ></ListListComponent>
-                  </ul>
-                ),
-              // }
-            )}
+            {series.categories.map((category) => (
+              <ul key={category.id}>
+                <span className="flex gap-1 items-center pb-3 text-lg font-bold"> {category.name} </span>
+                <ListListComponent ListStyle={ListStyle} category={category}></ListListComponent>
+              </ul>
+            ))}
           </>
         )}
       </List>

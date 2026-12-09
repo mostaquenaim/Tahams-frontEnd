@@ -9,8 +9,7 @@ import NavIconLink, { NAV_ICON_BTN_CLASS } from './components/NavIconLink';
 const ResponsiveNavBar = ({
   btn,
   fnc,
-  categories,
-  genders,
+  menuEntries,
   isPending,
   sideLinks,
   user,
@@ -25,8 +24,7 @@ const ResponsiveNavBar = ({
         <div className="navbar bg-base-100 border-b border-white/10 px-2 sm:px-4">
           <div className="flex-none">
             <LeftDrawer
-              categories={categories}
-              genders={genders}
+              menuEntries={menuEntries}
               isPending={isPending}
               user={user}
               authLoading={authLoading}
