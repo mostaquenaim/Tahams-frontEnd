@@ -236,7 +236,9 @@ export default function HeroSlider({ slides: given = [] }) {
         ref={sectionRef}
         aria-roledescription="carousel"
         aria-label="Featured"
-        className={`group ${HERO_FRAME}`}
+        /* `isolate`: the slide layers' z-index stays inside the slider, so
+           they can never paint over the site's fixed top bar. */
+        className={`group isolate ${HERO_FRAME}`}
         onKeyDown={onKeyDown}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
