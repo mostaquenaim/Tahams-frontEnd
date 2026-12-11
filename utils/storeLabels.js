@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react';
 
-// "Kids" / "Toddler" badge on product photos (top right). It is the
-// product's own setting, product.ageBadge: 'kids', 'toddler' or null,
-// chosen on the add / edit product form (backend src/Admin/age-badge).
-// A card product already carries the result (`ageBadges`).
+// "Kids" / "Toddler" badge on product photos (top right). Two sources:
+// 1. The product's own setting, product.ageBadge: 'kids', 'toddler' or null,
+//    chosen on the add / edit product form (backend src/Admin/age-badge).
+//    A card product already carries it (`ageBadges`).
+// 2. The menu: a product type under Tahams Little Star (a menu group, series
+//    or category of that name) whose label says "Kids" or "Toddler" gives
+//    that badge (littleStarTypeBadges, from Hooks/useMenu.js).
+// photoBadges puts the two together.
 //
 // (Menu names - groups, series, labels - are data, managed in the admin
 // panel: see the backend's docs/MENU.md.)
@@ -15,6 +19,11 @@ export const AGE_BADGE_OPTIONS = [
 ];
 
 const LABELS = { kids: 'Kids', toddler: 'Toddler' };
+const BADGE_ORDER = ['Kids', 'Toddler'];
+
+const KIDS = /\bkids?\b/i;
+const TODDLER = /\btoddlers?\b/i;
+const LITTLE_STAR = /\blittle[\s-]*star\b/i;
 
 export const ageBadges = (product) => {
   if (Array.isArray(product?.ageBadges)) return product.ageBadges;
@@ -22,11 +31,55 @@ export const ageBadges = (product) => {
   return label ? [label] : [];
 };
 
+const labelBadges = (label) => [
+  ...(KIDS.test(label || '') ? ['Kids'] : []),
+  ...(TODDLER.test(label || '') ? ['Toddler'] : []),
+];
+
+// Product type id (string) -> badges its menu label gives, for the types
+// under Tahams Little Star. `entries`: useMenu().entries.
+export const littleStarTypeBadges = (entries = []) => {
+  const byType = new Map();
+  const visitSeries = (series, inLittleStar) => {
+    const seriesIn = inLittleStar || LITTLE_STAR.test(series?.name || '');
+    (series?.categories || []).forEach((category) => {
+      if (!seriesIn && !LITTLE_STAR.test(category?.name || '')) return;
+      (category.sections || []).forEach((section) => {
+        const badges = labelBadges(section?.label);
+        if (badges.length === 0) return;
+        (section.types || []).forEach((type) => {
+          const key = String(type?.id);
+          byType.set(key, [...new Set([...(byType.get(key) || []), ...badges])]);
+        });
+      });
+    });
+  };
+  entries.forEach((entry) => {
+    if (entry?.kind === 'group') {
+      const groupIn = LITTLE_STAR.test(entry.name || '');
+      (entry.series || []).forEach((series) => visitSeries(series, groupIn));
+    } else {
+      visitSeries(entry, false);
+    }
+  });
+  return byType;
+};
+
+// The badges a product photo shows: its own setting plus what the Little Star
+// labels of its product types give, Kids before Toddler.
+export const photoBadges = (product, typeBadges) => {
+  const found = new Set(ageBadges(product));
+  if (typeBadges?.size) {
+    (product?.pscs || []).forEach((psc) =>
+      (typeBadges.get(String(psc?.category?.id)) || []).forEach((badge) => found.add(badge)),
+    );
+  }
+  return BADGE_ORDER.filter((badge) => found.has(badge));
+};
+
 // The form's pre-selection only: the badge the chosen product types' names
 // point to ("Kids", "Kids - Boys" -> kids; "Toddler" -> toddler; kids wins
 // when both). `types` are product types with category.category loaded.
-const KIDS = /\bkids?\b/i;
-const TODDLER = /\btoddlers?\b/i;
 export const suggestAgeBadge = (types = []) => {
   const names = types.flatMap((t) => [t?.name, t?.category?.name, t?.category?.category?.name]).filter(Boolean);
   if (names.some((n) => KIDS.test(n))) return 'kids';
