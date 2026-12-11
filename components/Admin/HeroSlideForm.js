@@ -416,12 +416,12 @@ export default function HeroSlideForm({ slide, onSaved, onCancel, onReload }) {
               <HeroSlide slide={previewSlide} preview />
             </ScaledFrame>
           ) : (
-            <ScaledFrame width={390} height={490} maxWidth={300}>
+            <ScaledFrame width={390} height={488} maxWidth={300}>
               <HeroSlide slide={{ ...previewSlide, mobileImage: previewSlide.mobileImage || previewSlide.desktopImage }} preview forceMobile />
             </ScaledFrame>
           )}
           <p className="mt-2 text-xs text-gray-500">
-            {busy ? 'Optimising the photo…' : 'Changes show on the home page within about a minute of saving.'}
+            {busy ? 'Optimising the photo…' : 'The home page is updated as soon as you save.'}
           </p>
         </div>
       </div>

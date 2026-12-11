@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { FiChevronLeft, FiChevronRight, FiPause, FiPlay } from 'react-icons/fi';
 import { classifyLink } from '../../utils/popUpRules';
-import { heroImageUrl } from '../../utils/heroSlideRules';
+import { FALLBACK_SLIDES, heroImageUrl } from '../../utils/heroSlideRules';
 import { scrollToSection } from '../../utils/scrollToSection';
 
 // The big photo slider at the top of the home page. Slides are managed in
@@ -27,8 +27,8 @@ const ALIGN = {
 // Phones: text sits at the bottom, so the shade rises from the bottom.
 // Wider screens: it comes from the side the text is on.
 const SHADE_COLOUR = {
-  light: 'from-black/70 via-black/30 to-transparent',
-  dark: 'from-white/80 via-white/35 to-transparent',
+  light: 'from-black/75 via-black/35 to-transparent',
+  dark: 'from-white/70 via-white/20 to-transparent',
 };
 const SHADE_SIDE = { left: 'sm:bg-gradient-to-r', center: 'sm:bg-gradient-to-t', right: 'sm:bg-gradient-to-l' };
 
@@ -67,7 +67,7 @@ function SlideLink({ url, className, children, tabIndex, preview, ariaLabel }) {
 // One slide (photo + text). Also the live preview in the admin form, so
 // admins see exactly what customers see. `forceMobile` makes the preview use
 // the phone photo whatever the window size.
-export function HeroSlide({ slide, active = true, first = false, preview = false, forceMobile = false }) {
+export function HeroSlide({ slide, active = true, first = false, preview = false, forceMobile = false, onImageError }) {
   const dark = slide.textColour === 'dark';
   const align = ALIGN[slide.textPosition] || ALIGN.left;
   const shadeColour = SHADE_COLOUR[dark ? 'dark' : 'light'];
@@ -102,6 +102,8 @@ export function HeroSlide({ slide, active = true, first = false, preview = false
               alt={slide.alt}
               className="h-full w-full object-cover"
               draggable={false}
+              data-hero-slide={slide.id}
+              onError={onImageError}
               loading={first ? 'eager' : 'lazy'}
               decoding={first ? 'sync' : 'async'}
               fetchpriority={first ? 'high' : undefined}
@@ -163,13 +165,25 @@ export function HeroSlide({ slide, active = true, first = false, preview = false
   );
 }
 
-// The frame every slide sits in. Same heights as before the redesign.
-export const HERO_FRAME = 'relative h-[58vh] w-full overflow-hidden bg-neutral-900 sm:h-[64vh] lg:h-[72vh] 2xl:h-[76vh]';
+// The frame every slide sits in. Phones: exactly 4:5, the shape of the phone
+// photo, so it shows uncut. Wider screens: same heights as before.
+export const HERO_FRAME =
+  'relative aspect-[4/5] w-full overflow-hidden bg-neutral-900 sm:aspect-auto sm:h-[64vh] lg:h-[72vh] 2xl:h-[76vh]';
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export default function HeroSlider({ slides = [] }) {
+export default function HeroSlider({ slides: given = [] }) {
+  // Slides whose photo failed to load are skipped (e.g. a slide deleted a
+  // moment ago is still in an older copy of the page, but its photo is
+  // gone). If every photo fails, the built-in cover shows instead.
+  const [broken, setBroken] = useState(() => new Set());
+  const markBroken = useCallback(
+    (id) => setBroken((prev) => (prev.has(String(id)) ? prev : new Set(prev).add(String(id)))),
+    [],
+  );
+  const working = given.filter((s) => !broken.has(String(s.id)));
+  const slides = working.length ? working : given.length ? FALLBACK_SLIDES : [];
   const count = slides.length;
   const many = count > 1;
   const [active, setActive] = useState(0);
@@ -189,6 +203,13 @@ export default function HeroSlider({ slides = [] }) {
   useEffect(() => {
     if (active >= count) setActive(0);
   }, [active, count]);
+  // A photo that failed before React started fired its error too early for
+  // onError; find those once after mount.
+  useEffect(() => {
+    sectionRef.current?.querySelectorAll('img[data-hero-slide]').forEach((img) => {
+      if (img.complete && img.naturalWidth === 0) markBroken(img.dataset.heroSlide);
+    });
+  }, [markBroken]);
 
   const go = useCallback((i) => setActive(((i % count) + count) % count), [count]);
   const next = useCallback(() => go(active + 1), [go, active]);
@@ -245,7 +266,12 @@ export default function HeroSlider({ slides = [] }) {
                 i === active ? 'z-10 opacity-100' : 'pointer-events-none z-0 opacity-0'
               }`}
             >
-              <HeroSlide slide={slide} active={i === active} first={i === 0} />
+              <HeroSlide
+                slide={slide}
+                active={i === active}
+                first={i === 0}
+                onImageError={slide.id === 'fallback' ? undefined : () => markBroken(slide.id)}
+              />
             </div>
           ))}
         </div>

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { FiArrowDown, FiArrowLeft, FiArrowUp, FiEdit2, FiImage, FiMenu, FiPlus, FiTrash2 } from 'react-icons/fi';
 import useAxiosSecure from '../../../Hooks/useAxiosSecure';
-import { HERO_SLIDES_KEY, useHeroSlidesAdmin } from '../../../Hooks/useHeroSlides';
+import { HERO_SLIDES_KEY, refreshHomePage, useHeroSlidesAdmin } from '../../../Hooks/useHeroSlides';
 import { MAX_LIVE_SLIDES, heroImageUrl } from '../../../utils/heroSlideRules';
 import HeroSlideForm from '../../../components/Admin/HeroSlideForm';
 import useConfirm from '../../../components/Admin/useConfirm';
@@ -21,7 +21,8 @@ import {
 
 // The big photo slider at the top of the home page: add, edit, turn on/off,
 // reorder (drag, or the arrows) and delete slides. The home page picks up
-// changes within about a minute (it is rebuilt in the background).
+// changes at once: every change asks Next to rebuild the cached home page
+// (refreshHomePage); if that fails it still updates within a few minutes.
 // ?slide=new opens the new-slide form, ?slide=<id> edits one.
 
 const move = (list, from, to) => {
@@ -120,13 +121,18 @@ export default function HomeSlider() {
   }, [data, savingOrder]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: HERO_SLIDES_KEY });
+  // Rebuild the cached home page now, and say whether it worked.
+  const published = async (done) => {
+    if (await refreshHomePage()) toast.success(`${done}. The home page is updated.`);
+    else toast.success(`${done}. The home page updates within a few minutes.`, { duration: 6000 });
+  };
   const backToList = () => router.push('/admin/settings/home-slider', undefined, { shallow: true });
 
   const toggle = async (slide, enabled) => {
     setBusyId(slide.id);
     try {
       await axiosSecure.patch(`/admin/hero-slides/${slide.id}/enabled`, { enabled, version: slide.version });
-      toast.success(enabled ? 'Slide is on' : 'Slide is off');
+      await published(enabled ? 'Slide is on' : 'Slide is off');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not change the slide.'), { duration: 8000 });
     } finally {
@@ -138,14 +144,14 @@ export default function HomeSlider() {
   const remove = async (slide) => {
     const ok = await confirm({
       title: 'Delete this slide?',
-      description: `"${slide.heading || slide.alt}" and its photos are deleted.${slide.enabled ? ' It disappears from the home page within about a minute.' : ''} This can't be undone.`,
+      description: `"${slide.heading || slide.alt}" and its photos are deleted.${slide.enabled ? ' It disappears from the home page.' : ''} This can't be undone.`,
       confirmLabel: 'Delete',
     });
     if (!ok) return;
     setBusyId(slide.id);
     try {
       await axiosSecure.delete(`/admin/hero-slides/${slide.id}`);
-      toast.success('Slide deleted');
+      await published('Slide deleted');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not delete the slide.'));
     } finally {
@@ -160,7 +166,7 @@ export default function HomeSlider() {
     try {
       const res = await axiosSecure.put('/admin/hero-slides/order', { ids: next.map((s) => s.id) });
       queryClient.setQueryData(HERO_SLIDES_KEY, (old) => ({ ...(old || {}), slides: res.data.slides }));
-      toast.success('Order saved');
+      await published('Order saved');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not save the order.'), { duration: 8000 });
       await refresh();
@@ -209,7 +215,7 @@ export default function HomeSlider() {
             onCancel={backToList}
             onReload={() => refetch()}
             onSaved={async () => {
-              toast.success(editing === 'new' ? 'Slide created' : 'Slide saved');
+              await published(editing === 'new' ? 'Slide created' : 'Slide saved');
               await refresh();
               backToList();
             }}
@@ -224,7 +230,7 @@ export default function HomeSlider() {
     <AdminPage title="Home slider" width="narrow">
       <PageHeader
         title="Home slider"
-        description={`The big photos at the top of the home page, shown in this order. Up to ${maxLive} can be on. Changes show on the home page within about a minute.`}
+        description={`The big photos at the top of the home page, shown in this order. Up to ${maxLive} can be on. Changes show on the home page as soon as you save (refresh it to see them).`}
         actions={
           <Button href="/admin/settings/home-slider?slide=new" variant="primary" icon={<FiPlus />}>
             New slide
