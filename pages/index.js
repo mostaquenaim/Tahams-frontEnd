@@ -10,8 +10,12 @@ import { initGtm } from '/utils/gtm';
 import Head from 'next/head';
 import NewArrival from '/components/Home/NewArrival/NewArrival';
 import Popular from '/components/Home/Popular/Popular';
-import bannerImages from '../public/banner-images.json';
-import ProfessionalSwiper from '/components/Swiper/SwiperDS';
+import HeroSlider from '/components/Home/HeroSlider';
+import {
+  FALLBACK_SLIDES,
+  absoluteImageUrl,
+  heroImageUrl,
+} from '/utils/heroSlideRules';
 import SectionShow from '/components/Home/SectionShow/SectionShow';
 import PerfumeBox from '/components/Home/PerfumeBox';
 import { getGuestCustomerInfo } from '/utils/guestCustomer';
@@ -27,7 +31,11 @@ export default function Home({
   initialNewArrivals,
   initialPopularItems,
   initialHomeSections,
+  heroSlides,
 }) {
+  const slides = heroSlides?.length ? heroSlides : FALLBACK_SLIDES;
+  const firstSlide = slides[0];
+
   useEffect(() => {
     getGuestCustomerInfo();
   }, []);
@@ -137,21 +145,44 @@ export default function Home({
             <meta property="og:type" content="website" />
             <meta
               property="og:image"
-              content="https://tahamsbd.com/cover-photos/10percent.jpg"
+              content={absoluteImageUrl(firstSlide.desktopImage)}
             />
 
-            {/* 🔥 Preload LCP image */}
-            <link
-              rel="preload"
-              as="image"
-              href="/cover-photos/Tahams-Winter-Cover.jpg"
-              fetchpriority="high"
-            />
+            {/* The first slide's photo is the biggest thing on the page:
+                start loading it right away (the phone photo on phones). */}
+            {firstSlide.mobileImage ? (
+              <>
+                <link
+                  key="hero-preload-desktop"
+                  rel="preload"
+                  as="image"
+                  href={heroImageUrl(firstSlide.desktopImage)}
+                  media="(min-width: 641px)"
+                  fetchpriority="high"
+                />
+                <link
+                  key="hero-preload-mobile"
+                  rel="preload"
+                  as="image"
+                  href={heroImageUrl(firstSlide.mobileImage)}
+                  media="(max-width: 640px)"
+                  fetchpriority="high"
+                />
+              </>
+            ) : (
+              <link
+                key="hero-preload"
+                rel="preload"
+                as="image"
+                href={heroImageUrl(firstSlide.desktopImage)}
+                fetchpriority="high"
+              />
+            )}
           </Head>
 
           {/* Live promo pop-up (decided by the server's clock, see component) */}
           <StorePopUp />
-          <ProfessionalSwiper images={bannerImages}></ProfessionalSwiper>
+          <HeroSlider slides={slides} />
           <div className="relative">
             <section id="new-arrival">
               <NewArrival initialProducts={initialNewArrivals} />
@@ -200,8 +231,10 @@ export default function Home({
 // fetched live in the browser so it starts and ends on time.
 const HOME_REVALIDATE_SECONDS = 60;
 
-function toHomeProps(newArrivals, popularItems, homeSections) {
+function toHomeProps(newArrivals, popularItems, homeSections, heroSlides) {
   return {
+    // [] = the built-in cover (see FALLBACK_SLIDES)
+    heroSlides: heroSlides?.slides || [],
     initialNewArrivals: (newArrivals || [])
       .filter((arrival) => arrival.serial !== 'discontinued')
       .sort((a, b) => Number(a.serial) - Number(b.serial)),
@@ -212,14 +245,16 @@ function toHomeProps(newArrivals, popularItems, homeSections) {
 
 export async function getStaticProps() {
   try {
-    const [newArrivals, popularItems, homeSections] = await Promise.all([
-      apiGet('/admin/view-new-arrivals'),
-      apiGet('/admin/view-popular-items'),
-      apiGet('/admin/view-home-sections'),
-    ]);
+    const [newArrivals, popularItems, homeSections, heroSlides] =
+      await Promise.all([
+        apiGet('/admin/view-new-arrivals'),
+        apiGet('/admin/view-popular-items'),
+        apiGet('/admin/view-home-sections'),
+        apiGet('/admin/hero-slides/live'),
+      ]);
 
     return {
-      props: toHomeProps(newArrivals, popularItems, homeSections),
+      props: toHomeProps(newArrivals, popularItems, homeSections, heroSlides),
       revalidate: HOME_REVALIDATE_SECONDS,
     };
   } catch (error) {

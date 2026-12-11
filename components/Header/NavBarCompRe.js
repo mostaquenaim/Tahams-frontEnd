@@ -226,7 +226,7 @@ const NavBarCompRe = () => {
       </header>
 
       {/* second nav */}
-      <section className="fixed top-0 w-full bg-black z-10">
+      <section data-site-header className="fixed top-0 w-full bg-black z-10">
         <ResponsiveNavBar
           btn={searchBtn}
           fnc={setSearchBtn}

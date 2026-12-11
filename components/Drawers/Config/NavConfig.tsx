@@ -193,6 +193,7 @@ export const NAV_CONFIG = [
         href: '/admin/settings/rearrange-navbar',
         label: 'Site Menu (groups & order)',
       },
+      { href: '/admin/settings/home-slider', label: 'Home Slider' },
       { href: '/admin/settings/site-info', label: 'Site Info' },
       { href: '/admin/manage/audit-log', label: 'Audit Log' },
     ],
