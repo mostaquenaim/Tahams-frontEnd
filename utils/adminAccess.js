@@ -90,7 +90,7 @@ export const PERMISSION_INFO = {
   [P.CATALOG_MANAGE]: { label: 'Manage catalog', hint: 'Series, categories, product types, sizes, colors, fabrics and navbar order.' },
   [P.CATALOG_DELETE]: { label: 'Delete catalog items', hint: 'Delete series, categories, product types, colours, sizes and fabrics.' },
 
-  [P.CONTENT_MANAGE]: { label: 'Manage storefront content', hint: 'Banners, pop-ups, home sections and new arrivals.' },
+  [P.CONTENT_MANAGE]: { label: 'Manage storefront content', hint: 'Home slider, banners, pop-ups, home sections and new arrivals.' },
 
   [P.COUPONS_VIEW]: { label: 'View coupons' },
   [P.COUPONS_MANAGE]: { label: 'Manage coupons' },
@@ -194,6 +194,7 @@ export const PAGE_RULES = {
   '/admin/add/add-new-pop-up': all(P.CONTENT_MANAGE),
   '/admin/edit/update-pop-up': all(P.CONTENT_MANAGE),
   '/admin/edit/update-pop-up/[id]': all(P.CONTENT_MANAGE),
+  '/admin/settings/home-slider': all(P.CONTENT_MANAGE),
   '/admin/edit/update-discount': all(P.PRICING_DISCOUNT),
 
   // Catalog
