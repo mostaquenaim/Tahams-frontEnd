@@ -8,6 +8,7 @@ import {
 import { FaHeart, FaRegHeart } from 'react-icons/fa6';
 import toast from 'react-hot-toast';
 import useAxiosPublic from '../../../Hooks/useAxiosPublic';
+import useShopperEmail, { NO_SHOPPER_MESSAGE } from '../../../Hooks/useShopperEmail';
 import { AuthContext } from '../../../Contexts/Auth/AuthProvider';
 import 'react-inner-image-zoom/lib/InnerImageZoom/styles.css';
 import ImageZoom from '../../draft/image-zoom-inner';
@@ -74,6 +75,9 @@ const Product = ({ product }) => {
 
   const router = useRouter();
   const axiosPublic = useAxiosPublic();
+  // Cart, Buy now and wishlist work out the email when clicked (waiting for
+  // sign-in to finish loading): customEmail is '' until then.
+  const shopperEmail = useShopperEmail();
 
   const viewCount = async () => {
     // console.log('line 32');
@@ -256,10 +260,15 @@ const Product = ({ product }) => {
 
   // add to wish
   const addToWishlist = async () => {
+    const email = await shopperEmail();
+    if (!email) {
+      toast.error(NO_SHOPPER_MESSAGE);
+      return;
+    }
     if (isAddedToWishlist) {
-      DeleteFromWish(product, customEmail, wishId, checkIfWished);
+      DeleteFromWish(product, email, wishId, checkIfWished);
     } else {
-      AddToWish(product, customEmail, checkIfWished);
+      AddToWish(product, email, checkIfWished);
     }
   };
 
@@ -374,6 +383,11 @@ const Product = ({ product }) => {
 
       // Use guest customer info for cart addition
       try {
+        const email = await shopperEmail();
+        if (!email) {
+          toast.error(NO_SHOPPER_MESSAGE);
+          return; // finally resets the button
+        }
         // Make a POST request to the backend endpoint for adding to the cart
         const response = await axiosPublic.post('/admin/add-to-cart', {
           productId: product?.productId,
@@ -386,7 +400,7 @@ const Product = ({ product }) => {
           femaleSize: selectedFemaleSize,
           Quantity: quantity,
           colorId: selectedColour?.colorId ?? color?.id,
-          customerEmail: customEmail, // Use guest email
+          customerEmail: email,
         });
 
         // console.log(response.data, 'rspdar');
@@ -441,6 +455,11 @@ const Product = ({ product }) => {
       return;
     } else {
       try {
+        const email = await shopperEmail();
+        if (!email) {
+          toast.error(NO_SHOPPER_MESSAGE);
+          return;
+        }
         // Add product to the cart for the logged-in user
         const response = await axiosPublic.post('/admin/add-to-cart', {
           productId: product?.productId,
@@ -451,7 +470,7 @@ const Product = ({ product }) => {
           femaleSize: selectedFemaleSize,
           Quantity: quantity,
           colorId: selectedColour?.colorId ?? color?.id,
-          customerEmail: customEmail,
+          customerEmail: email,
           // only this line is checked out: the cart's other lines of the
           // same size don't count against the stock
           buyNow: true,
