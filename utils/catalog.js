@@ -36,6 +36,28 @@ export const productTypeIdFromParam = (param) => {
   return match ? match[1] : null;
 };
 
+// The product type whose page this is, or null on any other page.
+// "/products/henley-full-sleeve-t-shirt-199" -> "199", "/products/199" ->
+// "199"; "/products/Men", "/products/details/x", "/categories/winter-26" ->
+// null (a category slug can end in digits too, so only this route counts).
+export const productTypeIdOfPage = (pathname) => {
+  const match = /^\/products\/([^/]+)\/?$/.exec(String(pathname ?? ''));
+  return match ? productTypeIdFromParam(match[1]) : null;
+};
+
+// Product cards call this when opened: the product page then pre-selects
+// the type the shopper came from (its "defaultCategoryId" effect). From
+// anywhere else it forgets, so an old type is never pre-selected.
+export const rememberProductTypeOfPage = () => {
+  try {
+    const typeId = productTypeIdOfPage(window.location.pathname);
+    if (typeId) localStorage.setItem('defaultCategoryId', typeId);
+    else localStorage.removeItem('defaultCategoryId');
+  } catch {
+    // storage blocked: nothing pre-selected, the product page's default
+  }
+};
+
 // "Winter 26" -> "winter"; null for names that don't end in a year.
 const seasonOf = (name) => {
   const match = /^(.+?)\s+(?:20)?\d{2}$/.exec(String(name ?? '').trim());
