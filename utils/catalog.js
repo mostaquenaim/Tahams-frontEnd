@@ -21,6 +21,21 @@ export const slugify = (name) =>
 export const categorySlug = (cat) => cat?.slug || slugify(cat?.name);
 export const categoryHref = (cat) => `/categories/${categorySlug(cat)}`;
 
+// Product type pages: /products/<name>-<id>, e.g.
+// /products/henley-full-sleeve-t-shirt-199. Only the trailing id is read, so
+// the bare old form (/products/199) and a link made before a rename still work;
+// the page swaps the URL to the current name once it knows it.
+export const productTypePath = (type) => {
+  const slug = slugify(type?.name);
+  return `/products/${slug ? `${slug}-` : ''}${type?.id}`;
+};
+
+// "henley-full-sleeve-t-shirt-199" -> "199"; "199" -> "199"; otherwise null.
+export const productTypeIdFromParam = (param) => {
+  const match = /(?:^|-)(\d+)$/.exec(String(param ?? ''));
+  return match ? match[1] : null;
+};
+
 // "Winter 26" -> "winter"; null for names that don't end in a year.
 const seasonOf = (name) => {
   const match = /^(.+?)\s+(?:20)?\d{2}$/.exec(String(name ?? '').trim());

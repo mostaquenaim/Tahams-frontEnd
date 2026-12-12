@@ -1,4 +1,5 @@
 import React from 'react';
+import { productTypePath } from '../../../../utils/catalog';
 
 // One category's product types in the desktop mega menu, under its labels
 // ("Elite", "Regular") when it has any (sections from useMenu).
@@ -13,7 +14,7 @@ const ListListComponent = ({ category, ListStyle }) => {
                     {section.types.map((type) => (
                         <ListStyle
                             key={type.id}
-                            goto={`/products/${type.id}`}
+                            goto={productTypePath(type)}
                             pageName={type.name}
                             extraClass={xtraClass}
                         />

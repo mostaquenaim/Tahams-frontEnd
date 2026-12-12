@@ -1,5 +1,5 @@
 import { DrawerContext } from '/Contexts/DrawerProvider';
-import { categoryHref } from '/utils/catalog';
+import { categoryHref, productTypePath } from '/utils/catalog';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -73,7 +73,7 @@ const LeafLinks = ({ items }) =>
   items.map((item) => (
     <li key={item.id}>
       <Link
-        href={`/products/${item.id}`}
+        href={productTypePath(item)}
         className="block py-2.5 pl-9 pr-5 text-[14px] text-gray-600 transition-colors active:bg-gray-100 hover:text-gray-900"
       >
         {item.name}
