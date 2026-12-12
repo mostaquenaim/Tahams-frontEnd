@@ -493,9 +493,12 @@ function ReviewModal({ request, onClose, onDone }) {
                 View product
               </Button>
             )}
-            <Button href={`/admin/edit/product/${request.mainId}`} icon={<FiExternalLink />}>
-              Edit product
-            </Button>
+            {/* the edit page finds a product by its slug, not its number */}
+            {main?.slug && (
+              <Button href={`/admin/edit/product/${encodeURIComponent(main.slug)}`} icon={<FiExternalLink />}>
+                Edit product
+              </Button>
+            )}
             <Button variant="primary" onClick={onClose}>
               Done
             </Button>
