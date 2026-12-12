@@ -95,7 +95,7 @@ export const NAV_CONFIG = [
     Tasks: [
       { href: '/admin/show/show-users', label: 'All Users / Customers' },
       { href: '/admin/show/user-details', label: 'View User Details' },
-      { href: '/admin/analytics/user-insights', label: 'User Analytics' },
+      { href: '/admin/analytics/user-insights', label: 'Order Insights' },
     ],
   },
   {
