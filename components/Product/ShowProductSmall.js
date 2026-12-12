@@ -1,11 +1,10 @@
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import { FiShoppingBag } from 'react-icons/fi';
-import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
-import { getGuestCustomerInfo } from '../../utils/guestCustomer';
+import useShopperEmail, { NO_SHOPPER_MESSAGE } from '../../Hooks/useShopperEmail';
 import { formatBDT } from '../../utils/pricing';
 import { usePriceNow } from '../../Contexts/PriceClock';
 import {
@@ -22,7 +21,7 @@ import AgeBadges from './AgeBadges';
 // otherwise it opens the product page to choose.
 const ShowProductSmall = ({ item }) => {
   const router = useRouter();
-  const { user, backendEmail } = useContext(AuthContext);
+  const shopperEmail = useShopperEmail();
   const [userInfo, setUserInfo] = useState(null);
   const [buying, setBuying] = useState(false);
   const axiosPublic = useAxiosPublic();
@@ -50,8 +49,6 @@ const ShowProductSmall = ({ item }) => {
       return;
     }
 
-    const customEmail = user?.email || backendEmail || getGuestCustomerInfo().email;
-
     // The first size that is actually in stock. (It used to take the first
     // size even when sold out and add it with quantity 0 - a ৳0 line.)
     const firstSize = pscsInOrder(item).find((psc) => psc.quantity > 0);
@@ -63,6 +60,13 @@ const ShowProductSmall = ({ item }) => {
     setBuying(true);
 
     try {
+      // waits for sign-in to finish loading (see useShopperEmail)
+      const customEmail = await shopperEmail();
+      if (!customEmail) {
+        toast.error(NO_SHOPPER_MESSAGE);
+        setBuying(false);
+        return;
+      }
       const response = await axiosPublic.post('/admin/add-to-cart', {
         productId,
         // null for a product without sizes: the backend then uses its
