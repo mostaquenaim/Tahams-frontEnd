@@ -7,6 +7,7 @@ import { AuthContext } from '../../Contexts/Auth/AuthProvider';
 import { generateTempItems, pushToDataLayer } from '../../utils/ga4';
 import { addGuestOrderToken } from '../../utils/guestCustomer';
 import { cartSubtotal, formatBDT } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 import useSiteSettings from '../../Hooks/useSiteSettings';
 import { oneLine, pickupCenters } from '../../utils/siteSettings';
 
@@ -15,6 +16,9 @@ import { oneLine, pickupCenters } from '../../utils/siteSettings';
 
 // The backend's answer when the fee we sent no longer matches its table.
 const STALE_FEE_MESSAGE = 'Invalid delivery fee.';
+// The backend's 409 when the items cost something else than this page
+// showed: a discount started or ended, or a price was changed meanwhile.
+const PRICES_CHANGED_PREFIX = 'Prices changed';
 
 const FACEBOOK_PATTERN = /^(https?:\/\/)?(www\.)?(facebook|fb)\.com\/.+/i;
 const SAVED_INFO_KEY = 'checkoutInfo';
@@ -108,7 +112,13 @@ function ChoiceCard({ selected, onSelect, icon, title, subtitle, name }) {
   );
 }
 
-const BuyingAddress = ({ regions = [], items, onDeliveryFeeChange, deliveryFeeFor }) => {
+const BuyingAddress = ({
+  regions = [],
+  items,
+  onDeliveryFeeChange,
+  deliveryFeeFor,
+  onPricesChanged,
+}) => {
   const router = useRouter();
   const axiosPublic = useAxiosPublic();
   const { user, backendEmail } = useContext(AuthContext);
@@ -136,7 +146,9 @@ const BuyingAddress = ({ regions = [], items, onDeliveryFeeChange, deliveryFeeFo
   const { showrooms } = useSiteSettings();
   const centers = pickupCenters(showrooms);
 
-  const subtotal = cartSubtotal(items);
+  // Priced at the server's now, like the summary beside this form.
+  const priceNow = usePriceNow();
+  const subtotal = cartSubtotal(items, priceNow);
   // If every pickup point is switched off, home delivery is the only choice.
   const isPickup = mode === 'pickup' && centers.length > 0;
 
@@ -350,6 +362,9 @@ const BuyingAddress = ({ regions = [], items, onDeliveryFeeChange, deliveryFeeFo
       BuyingDate: new Date(),
       carts: items.map((item) => item.id),
       deliveryFee: finalFee,
+      // What the customer saw for the items: the backend refuses the order
+      // if it would charge anything else.
+      expectedItemsTotal: subtotal,
       // Pay-on-pickup and cash-on-delivery are recorded up front; online
       // payment is completed (and recorded) on the next screen.
       paymentMethodId: isPickup && !payOnline ? 8 : 1,
@@ -371,6 +386,15 @@ const BuyingAddress = ({ regions = [], items, onDeliveryFeeChange, deliveryFeeFo
         setSubmitError(
           'Our delivery charges have just been updated. Please check the new total and place your order again.',
         );
+      } else if (
+        error?.response?.status === 409 &&
+        typeof serverMessage === 'string' &&
+        serverMessage.startsWith(PRICES_CHANGED_PREFIX)
+      ) {
+        // Nothing was ordered. Reload the items so the page shows what the
+        // order would cost now; the customer places it again themselves.
+        onPricesChanged?.();
+        setSubmitError(serverMessage);
       } else {
         setSubmitError(
           typeof serverMessage === 'string' && serverMessage

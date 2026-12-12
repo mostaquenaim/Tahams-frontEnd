@@ -32,6 +32,9 @@ const BuyNow = ({ regions }) => {
   const [droppedCount, setDroppedCount] = useState(0);
   // null until the customer has picked a delivery area.
   const [deliveryFee, setDeliveryFee] = useState(null);
+  // Bumped when checkout says prices changed: loads the items again (the
+  // form stays as filled in).
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (authLoading) return;
@@ -81,7 +84,7 @@ const BuyNow = ({ regions }) => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.email, backendEmail]);
+  }, [authLoading, user?.email, backendEmail, reloadKey]);
 
   return (
     <>
@@ -117,6 +120,7 @@ const BuyNow = ({ regions }) => {
                   deliveryFee={deliveryFee}
                   onDeliveryFeeChange={setDeliveryFee}
                   deliveryFeeFor={deliveryFeeFor}
+                  onPricesChanged={() => setReloadKey((k) => k + 1)}
                 />
               </div>
               <div className="order-1 min-w-0 lg:order-2 lg:col-span-2">

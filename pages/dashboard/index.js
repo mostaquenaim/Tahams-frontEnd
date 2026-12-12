@@ -13,9 +13,11 @@ import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { cartSubtotal, lineTotal } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 
 const Dashboard = () => {
   const { user, logOut, loading } = useContext(AuthContext);
+  const priceNow = usePriceNow();
   const [userData, setUserData] = useState('');
   const [orders] = useOrder(1,10, true, true);
   const [isPending, wish] = useWish();
@@ -48,7 +50,7 @@ const Dashboard = () => {
   };
 
   const totalSpent = orders?.reduce((acc, order) => acc + (order.totalPrice || 0), 0) || 0;
-  const cartTotal = cartSubtotal(cart);
+  const cartTotal = cartSubtotal(cart, priceNow);
 
   const cardVariants = {
     hidden: { opacity: 0, y: 20 },
@@ -352,7 +354,7 @@ const Dashboard = () => {
                             <p className="text-xs text-gray-500 mt-1">Qty: {item.Quantity}</p>
                           </div>
                           <span className="text-sm font-bold text-gray-900">
-                            ৳{lineTotal(item).toLocaleString()}
+                            ৳{lineTotal(item, priceNow).toLocaleString()}
                           </span>
                         </div>
                       ))}

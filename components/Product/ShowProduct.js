@@ -7,6 +7,7 @@ import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { formatBDT } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 import {
   cardPrice,
   needsChoice,
@@ -24,15 +25,14 @@ const ShowProduct = ({ item }) => {
   const router = useRouter();
 
   const {
-    sellingPrice,
-    discountPercentage,
     ifStock,
     productId,
     name,
     thumbImage,
     productPictures,
   } = item;
-  const price = cardPrice(item);
+  // the ONE discount that applies now (re-drawn when one starts or ends)
+  const price = cardPrice(item, usePriceNow());
   // several colours or sizes: pick them on the product page
   const chooseColour = needsChoice(item);
   const choose = chooseColour || needsSizeChoice(item);
@@ -136,7 +136,7 @@ const ShowProduct = ({ item }) => {
 
         {hasDiscount && ifStock && (
           <span className="absolute left-3 top-3 z-10 rounded-full bg-black px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">
-            {discountPercentage}% off
+            {price.percent}% off
           </span>
         )}
 

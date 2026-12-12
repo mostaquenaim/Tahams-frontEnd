@@ -7,6 +7,8 @@ import { Badge, Checkbox, EmptyState, SearchInput, cx } from './AdminUI';
 // from Hooks/useMultiSelect.
 //
 //   <ProductTypePicker items={types} loading={isPending} selection={selection} error={err} />
+//
+// `renderExtra(item)`: optional, shown at the end of an item's row.
 
 export const productTypePath = (item) =>
   [item.category?.name, item.category?.category?.name]
@@ -21,6 +23,7 @@ export default function ProductTypePicker({
   loading = false,
   selection,
   error,
+  renderExtra,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -88,6 +91,7 @@ export default function ProductTypePicker({
                   <span className="truncate text-xs text-gray-500">
                     {productTypePath(item)}
                   </span>
+                  {renderExtra && <span className="ml-auto shrink-0">{renderExtra(item)}</span>}
                 </label>
               </li>
             ))}

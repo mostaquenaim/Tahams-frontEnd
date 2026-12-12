@@ -136,7 +136,12 @@ export const toCardProduct = (product) => ({
   productId: product.productId,
   name: product.name,
   sellingPrice: product.sellingPrice,
+  // the product's own discount and window, and its types' discounts: the
+  // card shows the ONE that applies (utils/discounts.js)
   discountPercentage: product.discountPercentage,
+  discountStartsAt: product.discountStartsAt ?? null,
+  discountEndsAt: product.discountEndsAt ?? null,
+  typeDiscounts: Array.isArray(product.typeDiscounts) ? product.typeDiscounts : [],
   // part of the price shown (utils/pricing.js): without it a card with VAT
   // showed less than the cart charges
   vatPercentage: product.vatPercentage ?? 0,

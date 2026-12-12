@@ -200,8 +200,9 @@ export const needsSizeChoice = (item) =>
 // Card price: the lowest size price when sizes are priced differently
 // ("from ৳X"), else the selling price. `now` is exactly what one piece is
 // charged (utils/pricing.js: discount and VAT, whole taka), `base` the
-// same without the discount.
-export const cardPrice = (item) => {
+// same without the discount, `percent` the discount that applies at `at`
+// (pass usePriceNow()).
+export const cardPrice = (item, at) => {
   const varies =
     item?.priceFrom !== null &&
     item?.priceFrom !== undefined &&
@@ -210,6 +211,6 @@ export const cardPrice = (item) => {
     item?.priceFrom !== null && item?.priceFrom !== undefined
       ? Number(item.priceFrom)
       : null;
-  const { now, before } = shownPrice(item, override);
-  return { base: before, varies, now };
+  const { now, before, percent } = shownPrice(item, override, at);
+  return { base: before, varies, now, percent };
 };
