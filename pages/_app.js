@@ -14,6 +14,7 @@ import CountProvider from '../Contexts/CountProvider';
 import Head from 'next/head';
 import CustomizationOrderCountProvider from '/Contexts/CustomizationOrderCountProvider';
 import AdminDrawerProvider from '/Contexts/AdminDrawerProvider';
+import { PriceClockProvider } from '/Contexts/PriceClock';
 import { Montserrat } from 'next/font/google';
 
 const montserrat = Montserrat({
@@ -80,6 +81,8 @@ export default function App({ Component, pageProps }) {
             </Head>
 
             <QueryClientProvider client={queryClient}>
+              {/* Prices by the server's clock (Contexts/PriceClock.js). */}
+              <PriceClockProvider pricedAt={pageProps?.pricedAt}>
               {isAdminRoute ? (
                 <AdminDrawerProvider>
                   <AdminCheck>
@@ -91,6 +94,7 @@ export default function App({ Component, pageProps }) {
                   <Component {...pageProps} />
                 </CustomerCheck>
               )}
+              </PriceClockProvider>
               <Toaster />
             </QueryClientProvider>
           </CustomizationOrderCountProvider>

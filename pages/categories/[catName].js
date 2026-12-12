@@ -95,6 +95,8 @@ export async function getStaticProps({ params }) {
         slug: listing?.slug ?? slugify(catName),
         types: topTypes(products),
         image: /^https?:\/\//.test(listing?.image || '') ? listing.image : null,
+        // the moment these prices were worked out (Contexts/PriceClock.js)
+        pricedAt: Date.now(),
       },
       revalidate: CATEGORY_REVALIDATE_SECONDS,
     };

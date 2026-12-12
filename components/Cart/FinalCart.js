@@ -1,13 +1,16 @@
 import React from 'react';
 import { FiInfo } from 'react-icons/fi';
 import { cartSubtotal, formatBDT, lineTotal } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 
 const imageUrl = (filename) =>
   `${process.env.NEXT_PUBLIC_API}/admin/getimage/${filename}`;
 
 // Read-only order summary shown beside (or above, on mobile) the checkout form.
 const FinalCart = ({ items, deliveryFee, droppedCount = 0 }) => {
-  const subtotal = cartSubtotal(items);
+  // Same moment as the checkout form's total (Contexts/PriceClock.js).
+  const priceNow = usePriceNow();
+  const subtotal = cartSubtotal(items, priceNow);
   const hasFee = deliveryFee !== null && deliveryFee !== undefined;
   const total = subtotal + (hasFee ? deliveryFee : 0);
 
@@ -42,7 +45,7 @@ const FinalCart = ({ items, deliveryFee, droppedCount = 0 }) => {
                   .join(' · ')}
               </p>
             </div>
-            <p className="text-sm font-semibold">{formatBDT(lineTotal(item))}</p>
+            <p className="text-sm font-semibold">{formatBDT(lineTotal(item, priceNow))}</p>
           </li>
         ))}
       </ul>

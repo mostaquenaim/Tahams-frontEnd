@@ -7,6 +7,7 @@ import { AuthContext } from '../../Contexts/Auth/AuthProvider';
 import { getGuestCustomerInfo } from '../../utils/guestCustomer';
 import { DeleteFromWish } from '../../utils/WishFunctions';
 import { formatBDT, shownPrice } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 import {
   PageShell,
   PageHeader,
@@ -18,6 +19,7 @@ import {
 const WishList = () => {
   const [isPending, wish, refetch] = useWish();
   const [removingId, setRemovingId] = useState(null);
+  const priceNow = usePriceNow();
   const { user, backendEmail, loading } = useContext(AuthContext);
   const [customEmail, setCustomEmail] = useState('');
 
@@ -67,7 +69,7 @@ const WishList = () => {
                   const from =
                     priceFrom !== null && priceFrom !== undefined ? priceFrom : undefined;
                   const varies = from !== undefined && priceFrom !== priceTo;
-                  const { now: price, before } = shownPrice(item.product, from);
+                  const { now: price, before } = shownPrice(item.product, from, priceNow);
                   const hasDiscount = before > price;
                   const isRemoving = removingId === item.id;
                   return (

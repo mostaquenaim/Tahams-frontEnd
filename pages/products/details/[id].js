@@ -20,7 +20,8 @@ import { DeleteFromWish } from '/utils/WishFunctions';
 import PeopleAlsoLike from '/components/Product/PeopleAlsoLike';
 import ProductSize from '/components/Product/ProductSize';
 import { FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus } from 'react-icons/fi';
-import { formatBDT, shownPrice, unitPrice } from '../../../utils/pricing';
+import { discountOf, formatBDT, shownPrice, unitPrice } from '../../../utils/pricing';
+import { usePriceNow } from '../../../Contexts/PriceClock';
 import {
   colourStock,
   galleryPhotos,
@@ -88,7 +89,7 @@ const Product = ({ product }) => {
       sub_category: product.pscs?.[0]?.category?.name || 'N/A',
       item_price: unitPrice(product) * quantity || 0,
       total_views: product.totalViews || 0,
-      discount_percent: product.discountPercentage || 0,
+      discount_percent: discountOf(product),
       currency: 'BDT',
       // quantity: 1,
       user_email: customerEmail,
@@ -205,7 +206,6 @@ const Product = ({ product }) => {
   const {
     sellingPrice,
     filename,
-    discountPercentage,
     description,
     longDescription,
     ifStock,
@@ -240,7 +240,9 @@ const Product = ({ product }) => {
     : pricedBySize
       ? product.priceFrom
       : null;
-  const price = shownPrice(product, priceOverride);
+  // Highest live discount (the product's own or its type's) at the
+  // server's now; re-drawn when one starts or ends.
+  const price = shownPrice(product, priceOverride, usePriceNow());
 
   // Every photo: featured, each colour's, then the product's others
   // (utils/variants.js galleryPhotos). Picking a colour jumps to its photos;
@@ -480,7 +482,7 @@ const Product = ({ product }) => {
   const isCouples =
     product.pscs[0].category.category.category.name == 'Couples';
   const isAdmin = userInfo && userInfo.role == 'admin';
-  const hasDiscount = discountPercentage > 0 && price.before > price.now;
+  const hasDiscount = price.percent > 0 && price.before > price.now;
   const seriesName = product.pscs[0].category.category.category.name;
   const canBuy = ifStock && !isAdmin;
 
@@ -506,7 +508,7 @@ const Product = ({ product }) => {
             <div className="relative isolate overflow-hidden rounded-2xl border border-gray-100 bg-gray-50">
               {hasDiscount && (
                 <span className="absolute left-3 top-3 z-10 rounded-full bg-black px-3 py-1 text-xs font-semibold text-white">
-                  {discountPercentage}% OFF
+                  {price.percent}% OFF
                 </span>
               )}
               {!ifStock && (
@@ -994,7 +996,8 @@ export async function getStaticProps({ params }) {
   }
 
   return {
-    props: { product },
+    // pricedAt: the moment this page was priced (Contexts/PriceClock.js)
+    props: { product, pricedAt: Date.now() },
     revalidate: PRODUCT_REVALIDATE_SECONDS,
   };
 }

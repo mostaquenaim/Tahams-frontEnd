@@ -6,7 +6,7 @@ import {
   FiShoppingCart,
 } from 'react-icons/fi';
 import useAdminCarts from '/Hooks/useAdminCarts';
-import { lineTotal } from '../../../../utils/pricing';
+import { discountOf, lineTotal } from '../../../../utils/pricing';
 import {
   AdminPage,
   Badge,
@@ -33,6 +33,17 @@ const COLUMN_COUNT = 9;
 // would charge (utils/pricing.js), the same as the shopper's cart shows.
 const cartLinePrice = (item) =>
   item?.isBought && item?.totalPrice != null ? Number(item.totalPrice) : lineTotal(item);
+
+// Its discount, the same way: an ordered line keeps the one it was charged
+// with (saved since product-type discounts; older orders: the product's own);
+// a line still in a cart has the highest live one.
+const cartLineDiscount = (item) => {
+  if (!item?.product) return 0;
+  if (item.isBought) {
+    return Number(item.discountPercent ?? item.product.discountPercentage) || 0;
+  }
+  return discountOf(item.product);
+};
 
 const ShowAllCarts = () => {
   const [isLoading, cart, refetch] = useAdminCarts();
@@ -316,9 +327,9 @@ const ShowAllCarts = () => {
                     <p className="font-medium tabular-nums text-gray-900">
                       {formatPrice(cartLinePrice(item))}
                     </p>
-                    {item.product?.discountPercentage > 0 && (
+                    {cartLineDiscount(item) > 0 && (
                       <p className="text-xs text-emerald-600">
-                        {item.product.discountPercentage}% off
+                        {cartLineDiscount(item)}% off
                       </p>
                     )}
                   </Td>

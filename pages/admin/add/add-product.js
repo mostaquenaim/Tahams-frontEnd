@@ -22,6 +22,9 @@ import {
 import VariantsEditor from '../../../components/Admin/VariantsEditor';
 import AgeBadgeField from '../../../components/Admin/AgeBadgeField';
 import { useAgeBadgeSuggestion } from '../../../utils/storeLabels';
+import DiscountWindowFields from '../../../components/Admin/DiscountWindowFields';
+import { windowErrors, windowPayload } from '../../../utils/discount';
+import { serverNow } from '../../../Contexts/PriceClock';
 import TagInput, { splitTags } from '../../../components/Admin/TagInput';
 import {
   NO_SIZE,
@@ -65,6 +68,8 @@ const FIELD_ORDER = [
   'serialNo',
   'vatPercentage',
   'discountPercentage',
+  'discount-starts',
+  'discount-ends',
   'buyingPrice',
   'sellingPrice',
   'description',
@@ -95,6 +100,8 @@ export default function AddProduct() {
   const sizes = useLoadSizes();
 
   const [form, setForm] = useState(INITIAL_FORM);
+  // The discount's optional start and end (datetime-local, Bangladesh time).
+  const [discountWindow, setDiscountWindow] = useState({ startsAt: '', endsAt: '' });
   const [tags, setTags] = useState(DEFAULT_TAGS);
   const [featured, setFeatured] = useState([]);
   const [additional, setAdditional] = useState([]);
@@ -209,6 +216,14 @@ export default function AddProduct() {
     }
     if (featured.length === 0) next.featured = 'A featured image is required.';
 
+    const when = windowErrors({
+      discount: form.discountPercentage,
+      ...discountWindow,
+      now: serverNow(),
+    });
+    if (when.startsAt) next['discount-starts'] = when.startsAt;
+    if (when.endsAt) next['discount-ends'] = when.endsAt;
+
     const problems = validateVariants(variants, sizeName);
     if (problems.length) next.variants = problems;
     return next;
@@ -216,6 +231,7 @@ export default function AddProduct() {
 
   const resetForm = () => {
     setForm(INITIAL_FORM);
+    setDiscountWindow({ startsAt: '', endsAt: '' });
     setTags(DEFAULT_TAGS);
     setFeatured([]);
     setAdditional([]);
@@ -310,6 +326,9 @@ export default function AddProduct() {
     body.append('note', form.note.trim());
     body.append('vatPercentage', form.vatPercentage.trim());
     body.append('discountPercentage', form.discountPercentage.trim());
+    const when = windowPayload({ discount: form.discountPercentage, ...discountWindow });
+    body.append('discountStartsAt', when.startsAt ?? '');
+    body.append('discountEndsAt', when.endsAt ?? '');
     body.append('buyingPrice', form.buyingPrice.trim());
     body.append('sellingPrice', form.sellingPrice.trim());
     body.append('tags', tags.join(','));
@@ -462,6 +481,24 @@ export default function AddProduct() {
             Sizes priced differently get their own price under &ldquo;Sizes
             &amp; prices&rdquo;. The discount and VAT apply to every size.
           </p>
+          <div className="mt-5">
+            <DiscountWindowFields
+              idPrefix="field-discount"
+              discount={form.discountPercentage}
+              startsAt={discountWindow.startsAt}
+              endsAt={discountWindow.endsAt}
+              onChange={(key, value) => {
+                setDiscountWindow((prev) => ({ ...prev, [key]: value }));
+                clearError(key === 'startsAt' ? 'discount-starts' : 'discount-ends');
+                setFormError('');
+              }}
+              errors={{ startsAt: errors['discount-starts'], endsAt: errors['discount-ends'] }}
+            />
+            <p className="mt-2 text-xs text-gray-500">
+              Shoppers get the higher of this discount and its product type&apos;s
+              (Promotions &rarr; Update Discount), never both.
+            </p>
+          </div>
         </Section>
 
         <Section title="Descriptions">

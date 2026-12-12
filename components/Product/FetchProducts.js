@@ -14,19 +14,20 @@ import useSiteSettings from '../../Hooks/useSiteSettings';
 import { FiSearch } from 'react-icons/fi';
 import { Facebook, Instagram, MessageCircle, Phone } from 'lucide-react';
 import { cardPrice } from '../../utils/variants';
-import { unitPrice } from '../../utils/pricing';
+import { discountOf, unitPrice } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 
 const DEFAULT_PRICE_RANGE = [1, 10000];
 
 // Lowest and highest price a shopper can pay (exactly as charged,
 // utils/pricing.js): its sizes' prices when they differ, else the selling
 // price.
-const priceSpan = (product) => {
-  const low = cardPrice(product).now;
+const priceSpan = (product, at) => {
+  const low = cardPrice(product, at).now;
   const to = Number(product?.priceTo);
   const high =
     product?.priceTo !== null && product?.priceTo !== undefined && Number.isFinite(to)
-      ? unitPrice(product, to)
+      ? unitPrice(product, to, at)
       : low;
   return [low, Math.max(low, high)];
 };
@@ -49,6 +50,8 @@ const FetchProducts = ({
   const [windowWidth, setWindowWidth] = useState(0);
 
   const colors = useLoadColors();
+  // prices and the "on sale" filter by the discount that applies now
+  const priceNow = usePriceNow();
 
   // Dynamic Category Name Extraction
   const categoryName = useMemo(() => {
@@ -117,7 +120,7 @@ const FetchProducts = ({
       // products priced outside the default range aren't silently hidden.
       // With a price per size, any of its prices in the range counts.
       if (priceRangeChanged) {
-        const [low, high] = priceSpan(product);
+        const [low, high] = priceSpan(product, priceNow);
         if (high < priceRange[0] || low > priceRange[1]) return false;
       }
       if (
@@ -125,16 +128,16 @@ const FetchProducts = ({
         String(product.ifStock) !== selectedAvailability
       )
         return false;
-      if (selectedOffer === 'discount' && product.discountPercentage <= 0)
+      if (selectedOffer === 'discount' && discountOf(product, priceNow) <= 0)
         return false;
       return true;
     });
 
     // by the price the card shows ("from ৳X" when sizes differ)
     if (sortOption === 'priceLowToHigh') {
-      filtered.sort((a, b) => cardPrice(a).now - cardPrice(b).now);
+      filtered.sort((a, b) => cardPrice(a, priceNow).now - cardPrice(b, priceNow).now);
     } else if (sortOption === 'priceHighToLow') {
-      filtered.sort((a, b) => cardPrice(b).now - cardPrice(a).now);
+      filtered.sort((a, b) => cardPrice(b, priceNow).now - cardPrice(a, priceNow).now);
     }
     return filtered;
   }, [
@@ -146,6 +149,7 @@ const FetchProducts = ({
     selectedAvailability,
     selectedOffer,
     sortOption,
+    priceNow,
   ]);
 
   const paginatedProducts = filteredAndSortedProducts.slice(

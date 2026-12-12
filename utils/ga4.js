@@ -1,4 +1,4 @@
-import { cartSubtotal, unitPrice } from './pricing';
+import { cartSubtotal, discountOf, unitPrice } from './pricing';
 
 export const pushToDataLayer = (eventName, ecommerceData, user_email) => {
   window.dataLayer = window.dataLayer || [];
@@ -46,7 +46,8 @@ export const generateTempItems = (selectedItems) =>
     selected_size: item.size || null,
     selected_maleSize: item.maleSize || null,
     selected_femaleSize: item.femaleSize || null,
-    discount_percent: item.product.discountPercentage || 0,
+    // the discount the line is priced with (own or product type's)
+    discount_percent: discountOf(item.product),
   }));
 
 // discounted vat price (same rounding the backend charges)

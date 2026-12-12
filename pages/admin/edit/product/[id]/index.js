@@ -32,6 +32,15 @@ import {
   variantStateFromProduct,
 } from '../../../../../utils/variantForm';
 import { uploadProductPhotos } from '../../../../../utils/productPhotos';
+import DiscountWindowFields from '../../../../../components/Admin/DiscountWindowFields';
+import {
+  windowErrors,
+  windowInputs,
+  windowPayload,
+  windowStatus,
+} from '../../../../../utils/discount';
+import { bestDiscount } from '../../../../../utils/discounts';
+import { serverNow, usePriceNow } from '../../../../../Contexts/PriceClock';
 
 // Used by other admin pages (add-new-arrivals).
 export const compressImage = async (item) => {
@@ -79,11 +88,16 @@ const FIELD_ORDER = [
   'serialNo',
   'vatPercentage',
   'discountPercentage',
+  'discount-starts',
+  'discount-ends',
   'buyingPrice',
   'sellingPrice',
   'description',
   'variants',
 ];
+
+// The saved discount window of a product record.
+const storedWindow = (p) => ({ startsAt: p?.discountStartsAt ?? null, endsAt: p?.discountEndsAt ?? null });
 
 const formFromProduct = (product) =>
   Object.fromEntries(
@@ -92,6 +106,24 @@ const formFromProduct = (product) =>
       product?.[key] === null || product?.[key] === undefined ? '' : String(product[key]),
     ]),
   );
+
+// What shoppers get right now: the higher of the product's own discount and
+// its product types' (never both), as saved.
+function BestDiscountNote({ product, now }) {
+  const best = bestDiscount(product, now);
+  const typeName = (id) =>
+    product.pscs?.find((p) => p.category?.id === id)?.category?.name || 'its product type';
+  return (
+    <p className="mt-2 text-xs text-gray-500">
+      {best.percent > 0
+        ? best.source === 'type'
+          ? `Shoppers get ${best.percent}% off now, from ${typeName(best.typeId)}'s discount (higher than this product's own).`
+          : `Shoppers get ${best.percent}% off now, this product's own discount.`
+        : 'No discount is live for this product now.'}{' '}
+      They always get the higher of the product&apos;s own and its type&apos;s discount, never both.
+    </p>
+  );
+}
 
 const imageUrl = (filename) =>
   `${process.env.NEXT_PUBLIC_API}/admin/getimage/${filename}`;
@@ -105,6 +137,11 @@ const EditProduct = ({ product: initialProduct }) => {
 
   const [product, setProduct] = useState(initialProduct);
   const [form, setForm] = useState(() => formFromProduct(initialProduct));
+  // The discount's optional start and end (datetime-local, Bangladesh time).
+  const [discountWindow, setDiscountWindow] = useState(() =>
+    windowInputs(storedWindow(initialProduct)),
+  );
+  const priceNow = usePriceNow();
   const [tags, setTags] = useState(() => splitTags(initialProduct.tags));
   const [ifStock, setIfStock] = useState(Boolean(initialProduct.ifStock));
   const [featured, setFeatured] = useState([]);
@@ -218,6 +255,14 @@ const EditProduct = ({ product: initialProduct }) => {
     if (!form.description.trim()) {
       next.description = 'Short description is required.';
     }
+    const when = windowErrors({
+      discount: form.discountPercentage,
+      ...discountWindow,
+      now: serverNow(),
+      stored: storedWindow(product),
+    });
+    if (when.startsAt) next['discount-starts'] = when.startsAt;
+    if (when.endsAt) next['discount-ends'] = when.endsAt;
     const problems = validateVariants(variants, sizeName);
     if (problems.length) next.variants = problems;
     return next;
@@ -241,6 +286,7 @@ const EditProduct = ({ product: initialProduct }) => {
     );
     setProduct(data);
     setForm(formFromProduct(data));
+    setDiscountWindow(windowInputs(storedWindow(data)));
     setTags(splitTags(data.tags));
     setAgeBadge(data.ageBadge || '');
     setIfStock(Boolean(data.ifStock));
@@ -264,6 +310,13 @@ const EditProduct = ({ product: initialProduct }) => {
 
     const body = new FormData();
     TEXT_FIELDS.forEach((key) => body.append(key, form[key].trim()));
+    const when = windowPayload({
+      discount: form.discountPercentage,
+      ...discountWindow,
+      stored: storedWindow(product),
+    });
+    body.append('discountStartsAt', when.startsAt ?? '');
+    body.append('discountEndsAt', when.endsAt ?? '');
     body.append('tags', tags.join(','));
     body.append('ifStock', String(ifStock));
     body.append('ageBadge', ageBadge);
@@ -424,6 +477,28 @@ const EditProduct = ({ product: initialProduct }) => {
             Sizes priced differently get their own price under &ldquo;Sizes
             &amp; prices&rdquo;. The discount and VAT apply to every size.
           </p>
+          <div className="mt-5">
+            <DiscountWindowFields
+              idPrefix="field-discount"
+              discount={form.discountPercentage}
+              startsAt={discountWindow.startsAt}
+              endsAt={discountWindow.endsAt}
+              onChange={(key, value) => {
+                setDiscountWindow((prev) => ({ ...prev, [key]: value }));
+                setErrors((prev) => ({
+                  ...prev,
+                  [key === 'startsAt' ? 'discount-starts' : 'discount-ends']: undefined,
+                }));
+                setFormError('');
+              }}
+              errors={{ startsAt: errors['discount-starts'], endsAt: errors['discount-ends'] }}
+              status={windowStatus(
+                { percent: product.discountPercentage, ...storedWindow(product) },
+                priceNow,
+              )}
+            />
+            <BestDiscountNote product={product} now={priceNow} />
+          </div>
         </Section>
 
         <Section title="Descriptions">

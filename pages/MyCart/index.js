@@ -8,6 +8,7 @@ import useCart from '../../Hooks/useCart';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { generateTempItems, pushToDataLayer } from '../../utils/ga4';
 import { cartSubtotal, formatBDT, lineTotal, unitPrice } from '../../utils/pricing';
+import { usePriceNow } from '../../Contexts/PriceClock';
 import { MAX_LINE_QUANTITY as MAX_QUANTITY } from '../../utils/cartLimits';
 
 const imageUrl = (filename) =>
@@ -37,6 +38,8 @@ const MyCart = () => {
   const [isLoading, cart, refetch] = useCart();
   const router = useRouter();
   const axiosPublic = useAxiosPublic();
+  // Prices at the server's now; re-drawn when a discount starts or ends.
+  const priceNow = usePriceNow();
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [removingId, setRemovingId] = useState(null);
@@ -69,7 +72,7 @@ const MyCart = () => {
   }, [confirmBulk]);
 
   const selectedItems = cart.filter((item) => selectedIds.includes(item.id));
-  const subtotal = cartSubtotal(selectedItems);
+  const subtotal = cartSubtotal(selectedItems, priceNow);
   const allSelected = cart.length > 0 && selectedItems.length === cart.length;
 
   // Live stock of each line's colour + size (the cart listing carries its
@@ -377,11 +380,11 @@ const MyCart = () => {
                                 </button>
                               </div>
                               <span className="whitespace-nowrap text-gray-500">
-                                × {formatBDT(unitPrice(item.product, item.variant?.priceOverride))}
+                                × {formatBDT(unitPrice(item.product, item.variant?.priceOverride, priceNow))}
                               </span>
                             </div>
                             <p className="ml-auto whitespace-nowrap text-base font-bold">
-                              {formatBDT(lineTotal(item))}
+                              {formatBDT(lineTotal(item, priceNow))}
                             </p>
                           </div>
                           {issue && (

@@ -240,6 +240,8 @@ function toHomeProps(newArrivals, popularItems, homeSections, heroSlides) {
       .sort((a, b) => Number(a.serial) - Number(b.serial)),
     initialPopularItems: popularItems || [],
     initialHomeSections: homeSections || [],
+    // the moment these prices were worked out (Contexts/PriceClock.js)
+    pricedAt: Date.now(),
   };
 }
 
