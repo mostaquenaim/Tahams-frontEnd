@@ -7,6 +7,7 @@ import { AuthContext } from '/Contexts/Auth/AuthProvider';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import useShopperEmail, { NO_SHOPPER_MESSAGE } from '../../Hooks/useShopperEmail';
 import { formatBDT } from '../../utils/pricing';
+import { rememberProductTypeOfPage } from '../../utils/catalog';
 import { usePriceNow } from '../../Contexts/PriceClock';
 import {
   cardPrice,
@@ -102,11 +103,9 @@ const ShowProduct = ({ item }) => {
     }
   };
 
-  // The category page is remembered so the details page can pre-select it.
-  const rememberCategory = () => {
-    const catId = window.location.pathname.split('/').pop();
-    localStorage.setItem('defaultCategoryId', catId);
-  };
+  // On a product type page, that type is remembered so the details page can
+  // pre-select it (also from /products/<name>-<id> URLs).
+  const rememberCategory = rememberProductTypeOfPage;
 
   const canAdd = ifStock && userInfo?.role !== 'admin';
 

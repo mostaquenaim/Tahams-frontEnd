@@ -6,6 +6,7 @@ import { FiShoppingBag } from 'react-icons/fi';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import useShopperEmail, { NO_SHOPPER_MESSAGE } from '../../Hooks/useShopperEmail';
 import { formatBDT } from '../../utils/pricing';
+import { rememberProductTypeOfPage } from '../../utils/catalog';
 import { usePriceNow } from '../../Contexts/PriceClock';
 import {
   cardPrice,
@@ -99,13 +100,9 @@ const ShowProductSmall = ({ item }) => {
     }
   };
 
-  // The category page is remembered so the details page can pre-select it.
-  const rememberCategory = () => {
-    localStorage.setItem(
-      'defaultCategoryId',
-      window.location.pathname.split('/').pop(),
-    );
-  };
+  // On a product type page, that type is remembered so the details page can
+  // pre-select it (also from /products/<name>-<id> URLs).
+  const rememberCategory = rememberProductTypeOfPage;
 
   return (
     <article className="group flex w-full flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-md">
