@@ -1,5 +1,10 @@
 import { createContext, useEffect, useState } from 'react';
 import { apiGet, isBuildPhase } from '/utils/staticFetch';
+import { SITE_URL, jsonLd, siteJsonLd } from '/utils/seo';
+
+// What Google shows under the home page link: say what the shop sells.
+const HOME_DESCRIPTION =
+  'Tahams is a clothing brand from Bangladesh. Shop t-shirts, hoodies and more for men, women and kids online at tahamsbd.com.';
 import ThemeProvider from '/Contexts/ThemeProvider';
 import { scrollToSection } from '/utils/scrollToSection';
 import ShopByCategory from '/components/ShopByCategory/ShopByCategory';
@@ -129,20 +134,21 @@ export default function Home({
         <ThemeProvider>
           <Head>
             <title>Tahams - The Unique Way of Life</title>
-            <meta
-              name="description"
-              content="Discover the unique lifestyle with Tahams."
-            />
+            <meta name="description" content={HOME_DESCRIPTION} />
+            <link rel="canonical" href={`${SITE_URL}/`} />
             <meta
               property="og:title"
               content="Tahams - The Unique Way of Life"
             />
-            <meta
-              property="og:description"
-              content="Discover the unique lifestyle with Tahams."
-            />
-            <meta property="og:url" content="https://tahamsbd.com/" />
+            <meta property="og:description" content={HOME_DESCRIPTION} />
+            <meta property="og:url" content={`${SITE_URL}/`} />
             <meta property="og:type" content="website" />
+            <meta property="og:site_name" content="Tahams" />
+            <script
+              key="site-jsonld"
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{ __html: jsonLd(siteJsonLd()) }}
+            />
             <meta
               property="og:image"
               content={absoluteImageUrl(firstSlide.desktopImage)}

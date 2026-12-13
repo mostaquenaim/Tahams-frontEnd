@@ -37,6 +37,13 @@ import {
 } from '../../../utils/variants';
 import { MAX_LINE_QUANTITY } from '../../../utils/cartLimits';
 import { apiGet } from '../../../utils/staticFetch';
+import {
+  jsonLd,
+  metaDescription,
+  productJsonLd,
+  productUrl,
+  uploadedImageUrl,
+} from '../../../utils/seo';
 import AddedToCartBar from '/components/Cart/AddedToCartBar';
 import {
   Breadcrumbs,
@@ -246,7 +253,8 @@ const Product = ({ product }) => {
       : null;
   // Highest live discount (the product's own or its type's) at the
   // server's now; re-drawn when one starts or ends.
-  const price = shownPrice(product, priceOverride, usePriceNow());
+  const priceNow = usePriceNow();
+  const price = shownPrice(product, priceOverride, priceNow);
 
   // Every photo: featured, each colour's, then the product's others
   // (utils/variants.js galleryPhotos). Picking a colour jumps to its photos;
@@ -505,11 +513,46 @@ const Product = ({ product }) => {
   const seriesName = product.pscs[0].category.category.category.name;
   const canBuy = ifStock && !isAdmin;
 
+  // Search and share-preview data (utils/seo.js). Products without a
+  // description of their own still get one, so Google doesn't pick a
+  // random piece of the page.
+  const pageTitle = `${product.name} - Tahams`;
+  const canonicalUrl = productUrl(product);
+  const metaText = metaDescription(
+    description,
+    longDescription,
+    `${product.name} by Tahams${seriesName ? `, from the ${seriesName} collection` : ''}. Order online at tahamsbd.com.`,
+  );
+  const shareImage = uploadedImageUrl(photos[0]?.filename || filename);
+  const productLd = productJsonLd(product, {
+    now: priceNow,
+    description: metaText,
+    url: canonicalUrl,
+  });
+
   return (
     <div className="bg-white">
       <Head>
-        <title>{`${product.name} - Tahams`}</title>
-        {description && <meta name="description" content={description} />}
+        <title>{pageTitle}</title>
+        <meta name="description" content={metaText} />
+        {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+        <meta property="og:type" content="product" />
+        <meta property="og:site_name" content="Tahams" />
+        <meta property="og:title" content={pageTitle} />
+        <meta property="og:description" content={metaText} />
+        {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+        {shareImage && <meta property="og:image" content={shareImage} />}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={pageTitle} />
+        <meta name="twitter:description" content={metaText} />
+        {shareImage && <meta name="twitter:image" content={shareImage} />}
+        {productLd && (
+          <script
+            key="product-jsonld"
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: jsonLd(productLd) }}
+          />
+        )}
       </Head>
       <div className="max-w-7xl mx-auto px-4 min-h-screen pt-40 lg:pt-56 pb-16">
         <Breadcrumbs
