@@ -1,7 +1,5 @@
-import { useEffect } from 'react';
 import Head from 'next/head';
 import { apiGet } from '/utils/staticFetch';
-import { initGtm } from '/utils/gtm';
 import {
   resolveListing,
   selectProducts,
@@ -15,11 +13,6 @@ const SITE_URL = 'https://tahamsbd.com';
 const DEFAULT_IMAGE = `${SITE_URL}/cover-photos/10percent.jpg`;
 
 const ShowProductsByCategory = ({ products, title, slug, types, image }) => {
-  // Ads land here directly, so GTM can't wait for a visit to the home page.
-  useEffect(() => {
-    initGtm();
-  }, []);
-
   const pageTitle = `${title} - Tahams`;
   const description =
     types.length > 0

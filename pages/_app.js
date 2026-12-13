@@ -15,6 +15,7 @@ import Head from 'next/head';
 import CustomizationOrderCountProvider from '/Contexts/CustomizationOrderCountProvider';
 import AdminDrawerProvider from '/Contexts/AdminDrawerProvider';
 import { PriceClockProvider } from '/Contexts/PriceClock';
+import { initGtm } from '/utils/gtm';
 import { Montserrat } from 'next/font/google';
 
 const montserrat = Montserrat({
@@ -63,6 +64,14 @@ export default function App({ Component, pageProps }) {
   const router = useRouter();
   const isAdminRoute = router.pathname.startsWith('/admin');
   const isAdminAdd = router.pathname.startsWith('/admin/add');
+
+  // Google Tag Manager on every storefront page, whichever one a visitor
+  // lands on (Facebook posts and ads link straight to product and type
+  // pages). Not on admin pages. Starts once per visit (utils/gtm.js); events
+  // pushed before it loads wait in window.dataLayer and are sent then.
+  useEffect(() => {
+    if (!isAdminRoute) initGtm();
+  }, [isAdminRoute]);
 
   return (
     <div className={montserrat.className}>

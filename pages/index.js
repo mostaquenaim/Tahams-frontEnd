@@ -11,7 +11,6 @@ import ShopByCategory from '/components/ShopByCategory/ShopByCategory';
 import WhyUs from '/components/WhyUs/WhyUs';
 import Payment from '/components/Payment/Payment';
 import StorePopUp from '/components/Home/StorePopUp';
-import { initGtm } from '/utils/gtm';
 import Head from 'next/head';
 import NewArrival from '/components/Home/NewArrival/NewArrival';
 import Popular from '/components/Home/Popular/Popular';
@@ -51,10 +50,6 @@ export default function Home({
         scrollToSection('about');
       }, 300);
     }
-  }, []);
-
-  useEffect(() => {
-    initGtm();
   }, []);
 
   const [photos, setPhotos] = useState([
