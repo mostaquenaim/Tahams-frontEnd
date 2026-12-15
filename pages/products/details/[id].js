@@ -15,19 +15,20 @@ import ImageZoom from '../../draft/image-zoom-inner';
 import { getGuestCustomerInfo } from '../../../utils/guestCustomer';
 import Head from 'next/head';
 import Loading from '/components/Loading';
-import { pushToDataLayer } from '../../../utils/ga4';
+import { productItem, trackShopEvent } from '../../../utils/ga4';
 import { AddToWish } from '/utils/WishFunctions';
 import { DeleteFromWish } from '/utils/WishFunctions';
 import PeopleAlsoLike from '/components/Product/PeopleAlsoLike';
 import ProductSize from '/components/Product/ProductSize';
 import { FiChevronDown, FiChevronLeft, FiChevronRight, FiMinus, FiPlus } from 'react-icons/fi';
-import { discountOf, formatBDT, shownPrice, unitPrice } from '../../../utils/pricing';
+import { formatBDT, shownPrice } from '../../../utils/pricing';
 import { usePriceNow } from '../../../Contexts/PriceClock';
 import {
   colourStock,
   galleryPhotos,
   firstPhotoOf,
   keepOrNone,
+  listedTypes,
   onlyOption,
   productColours,
   sellableTypes,
@@ -89,27 +90,6 @@ const Product = ({ product }) => {
   const viewCount = async () => {
     // console.log('line 32');
     const customerEmail = user?.email || backendEmail || getGuestCustomerInfo()?.email;
-
-    const item = {
-      item_id: product.id,
-      item_name: product.name,
-      item_color: product.color?.name || 'Unknown',
-      item_series:
-        product.pscs?.[0]?.category?.category?.category?.name || 'N/A',
-      main_category: product.pscs?.[0]?.category?.category?.name || 'N/A',
-      sub_category: product.pscs?.[0]?.category?.name || 'N/A',
-      item_price: unitPrice(product) * quantity || 0,
-      total_views: product.totalViews || 0,
-      discount_percent: discountOf(product),
-      currency: 'BDT',
-      // quantity: 1,
-      user_email: customerEmail,
-    };
-
-    // Pushing data to dataLayer
-    // pushToDataLayer('view_item', {
-    //   item,
-    // });
 
     try {
       await axiosPublic.post(
@@ -255,6 +235,16 @@ const Product = ({ product }) => {
   // server's now; re-drawn when one starts or ends.
   const priceNow = usePriceNow();
   const price = shownPrice(product, priceOverride, priceNow);
+
+  // GA4 "view_item": once per product opened (also when moving from one
+  // product page to another without a reload), at the price shown first.
+  useEffect(() => {
+    trackShopEvent('view_item', () => {
+      const shop = productItem({ product, priceOverride, now: priceNow });
+      return { value: shop.price, items: [shop] };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   // Every photo: featured, each colour's, then the product's others
   // (utils/variants.js galleryPhotos). Picking a colour jumps to its photos;
@@ -423,6 +413,7 @@ const Product = ({ product }) => {
           });
           // Only after a successful add; a new value restarts the bar's timer.
           setShowGotoCart(Date.now());
+          trackAddToCart();
         } else {
           // Handle error
           toast.error('Failed to add item to the cart');
@@ -440,12 +431,23 @@ const Product = ({ product }) => {
         }, 700);
       }
     }
-
-    // pushToDataLayer('add_to_cart', {
-    //   item: product,
-    //   user_email: customEmail,
-    // });
   };
+
+  // GA4 "add_to_cart" for the colour, size and quantity just added, at the
+  // price the cart charges for it.
+  const trackAddToCart = () =>
+    trackShopEvent('add_to_cart', () => {
+      const shop = productItem({
+        product,
+        priceOverride,
+        quantity,
+        type: listedTypes(product).find((t) => String(t.id) === String(selectedCategory)),
+        colour: selectedColour?.name,
+        size: [selectedSize, selectedFemaleSize].filter(Boolean).join(' + '),
+        now: priceNow,
+      });
+      return { value: shop.price * shop.quantity, items: [shop] };
+    });
 
   // buy now handling
   const handleBuyNow = async () => {
@@ -485,6 +487,7 @@ const Product = ({ product }) => {
         });
 
         if (response.status >= 200 && response.status <= 205) {
+          trackAddToCart();
           localStorage.setItem(
             'selectedItems',
             JSON.stringify([response.data]),

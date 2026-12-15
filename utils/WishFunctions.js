@@ -1,5 +1,4 @@
 import useAxiosPublic from "../Hooks/useAxiosPublic";
-import { pushToDataLayer } from "./ga4";
 
 const axiosPublic = useAxiosPublic()
 

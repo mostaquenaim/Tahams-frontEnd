@@ -4,7 +4,7 @@ import { FiAlertCircle, FiCheck, FiMapPin, FiShoppingBag, FiTruck } from 'react-
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { useDeliveryFees } from '../../Hooks/useCheckoutConfig';
 import { AuthContext } from '../../Contexts/Auth/AuthProvider';
-import { generateTempItems, pushToDataLayer } from '../../utils/ga4';
+import { cartItems, trackShopEvent } from '../../utils/ga4';
 import { addGuestOrderToken } from '../../utils/guestCustomer';
 import { cartSubtotal, formatBDT } from '../../utils/pricing';
 import { usePriceNow } from '../../Contexts/PriceClock';
@@ -412,23 +412,30 @@ const BuyingAddress = ({
     if (!user && token) addGuestOrderToken(token);
     rememberCustomer(details);
 
-    // try {
-    //   pushToDataLayer('purchase', {
-    //     order_id: response.data?.id,
-    //     currency: 'BDT',
-    //     totalPrice: subtotal + (finalFee || 0),
-    //     coupon: items[0]?.coupon,
-    //     fullName: details.fullName,
-    //     region: details.region,
-    //     city: details.city,
-    //     address: details.address,
-    //     phone_no: phone,
-    //     BuyingDate: new Date(),
-    //     items: generateTempItems(items),
-    //   });
-    // } catch (error) {
-    //   console.error('Analytics event failed:', error);
-    // }
+    // GA4: how they chose to pay, then the sale. Only now that the order
+    // exists; amounts are what the backend just accepted (it refuses the
+    // order unless the items cost exactly `subtotal`). Never any of the
+    // customer's details.
+    const paymentType = payOnline
+      ? 'Online payment'
+      : dc
+        ? 'Pay at pickup'
+        : 'Cash on delivery';
+    trackShopEvent('add_payment_info', () => ({
+      ...cartItems(items, priceNow),
+      payment_type: paymentType,
+    }));
+    trackShopEvent('purchase', () => {
+      const orderId = response.data?.id;
+      if (orderId === undefined || orderId === null) return null;
+      const { items: shopItems } = cartItems(items, priceNow);
+      return {
+        transaction_id: String(orderId),
+        value: subtotal,
+        shipping: Number(finalFee) || 0,
+        items: shopItems,
+      };
+    });
 
     // The order exists now - make sure "back" can never place it twice.
     localStorage.removeItem('selectedItems');

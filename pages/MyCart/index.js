@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { FiArrowRight, FiShoppingBag, FiTrash2 } from 'react-icons/fi';
 import useCart from '../../Hooks/useCart';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
-import { generateTempItems, pushToDataLayer } from '../../utils/ga4';
+import { cartItems, trackShopEvent } from '../../utils/ga4';
 import { cartSubtotal, formatBDT, lineTotal, unitPrice } from '../../utils/pricing';
 import { usePriceNow } from '../../Contexts/PriceClock';
 import { MAX_LINE_QUANTITY as MAX_QUANTITY } from '../../utils/cartLimits';
@@ -114,7 +114,7 @@ const MyCart = () => {
     setRemovingId(item.id);
     try {
       await axiosPublic.delete(`/admin/delete-cart/${item.uniqueId}`);
-      // pushToDataLayer('remove_from_cart', { item });
+      trackShopEvent('remove_from_cart', () => cartItems([item], priceNow));
       await refetch();
       toast.success('Removed from your cart');
     } catch (error) {
@@ -169,6 +169,9 @@ const MyCart = () => {
       await axiosPublic.delete('/admin/delete-carts', {
         data: { checkedItems: selectedIds, email: ownerEmail },
       });
+      trackShopEvent('remove_from_cart', () =>
+        cartItems(cart.filter((line) => selectedIds.includes(line.id)), priceNow),
+      );
       await refetch();
       toast.success(
         `Removed ${selectedIds.length} item${selectedIds.length === 1 ? '' : 's'}`,
@@ -189,13 +192,8 @@ const MyCart = () => {
     }
 
     localStorage.setItem('selectedItems', JSON.stringify(selectedItems));
-
-    // pushToDataLayer('begin_checkout', {
-    //   currency: 'BDT',
-    //   totalPrice: subtotal,
-    //   items: generateTempItems(selectedItems),
-    // });
-
+    // GA4 "begin_checkout" is sent by the checkout page itself (both this
+    // button and a product's "Buy now" lead there).
     router.push('/buy-now');
   };
 

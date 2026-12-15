@@ -6,7 +6,6 @@ import toast from 'react-hot-toast';
 import { FiAlertCircle, FiCheck, FiCheckCircle, FiCopy } from 'react-icons/fi';
 import useAxiosPublic from '../../Hooks/useAxiosPublic';
 import { usePaymentMethods } from '../../Hooks/useCheckoutConfig';
-import { generateTempItems, pushToDataLayer } from '../../utils/ga4';
 import { formatBDT } from '../../utils/pricing';
 import { IMAGE_ACCEPT, imageFileProblem } from '../../utils/imageFiles';
 
@@ -120,20 +119,7 @@ const PaymentInfo = ({ history, token, email }) => {
       body.append('customer', history[0].customer?.email || email);
 
       await axiosPublic.post('/admin/add-payment', body);
-
-      // try {
-      //   pushToDataLayer('payment_method', {
-      //     currency: 'BDT',
-      //     totalPrice: total,
-      //     payment_method: selected.name,
-      //     region: order.region,
-      //     address: order.address,
-      //     items: generateTempItems(history),
-      //   });
-      // } catch (error) {
-      //   console.error('Analytics event failed:', error);
-      // }
-
+      // (GA4: the payment choice was sent with the order, at checkout.)
       router.push(`/my-orders/details/${token}?placed=1&paid=1`);
     } catch (error) {
       console.error(error);

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -12,6 +12,7 @@ import { cartAuthHeaders } from '../../utils/cartAuth';
 import { fetchRegions } from '../../utils/regions';
 import { isBuildPhase } from '../../utils/staticFetch';
 import { deliveryFeeFor } from '../../utils/deliveryFee';
+import { cartItems, trackShopEvent } from '../../utils/ga4';
 
 const readSelectedItems = () => {
   try {
@@ -35,6 +36,7 @@ const BuyNow = ({ regions }) => {
   // Bumped when checkout says prices changed: loads the items again (the
   // form stays as filled in).
   const [reloadKey, setReloadKey] = useState(0);
+  const checkoutTracked = useRef(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -77,6 +79,12 @@ const BuyNow = ({ regions }) => {
       setDroppedCount(stored.length - fresh.length);
       localStorage.setItem('selectedItems', JSON.stringify(fresh));
       setItems(fresh);
+      // GA4 "begin_checkout": once per visit to this page (not again when
+      // the items reload), for the items actually being checked out.
+      if (!checkoutTracked.current) {
+        checkoutTracked.current = true;
+        trackShopEvent('begin_checkout', () => cartItems(fresh));
+      }
     };
 
     load();
