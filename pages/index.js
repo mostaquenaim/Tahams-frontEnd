@@ -211,11 +211,11 @@ export default function Home({
             />{' '}
           </section> */}
             {/* <ShopByCategory></ShopByCategory> */}
-            <PerfumeBox
+            {/* <PerfumeBox
               handleTreasureBox={handleTreasureBox}
               treasureClicked={treasureClicked}
               isTreasureClicked={isTreasureClicked}
-            />
+            /> */}
           </div>
           <Payment></Payment>
           {/* <Footer></Footer> */}

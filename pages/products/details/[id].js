@@ -46,6 +46,7 @@ import {
   uploadedImageUrl,
 } from '../../../utils/seo';
 import AddedToCartBar from '/components/Cart/AddedToCartBar';
+import ChatToOrder from '/components/Product/ChatToOrder';
 import {
   Breadcrumbs,
   buttonPrimary,
@@ -516,6 +517,54 @@ const Product = ({ product }) => {
   const seriesName = product.pscs[0].category.category.category.name;
   const canBuy = ifStock && !isAdmin;
 
+  // "Order on WhatsApp / Messenger" (components/Product/ChatToOrder.js):
+  // what the shopper has picked so far, at the price shown on this page.
+  const chosenType = uniqueCategories.find(
+    (t) => String(t.id) === String(selectedCategory),
+  );
+  const chatSize = isCouples
+    ? [
+        selectedSize && `Him ${selectedSize}`,
+        selectedFemaleSize && `Her ${selectedFemaleSize}`,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : selectedSize;
+  const chatOrder = {
+    name: product.name,
+    category:
+      uniqueCategories.length > 1 && chosenType
+        ? typeLabel(chosenType, uniqueCategories)
+        : '',
+    colour: selectedColour?.name,
+    size: chatSize,
+    quantity,
+    price: price.now,
+    priceIsFrom: pricedBySize && !selectedOption,
+    url: productUrl(product),
+    inStock: ifStock,
+  };
+  // GA4 "generate_lead": a chat opened to order this product.
+  const trackChatOrder = (method) =>
+    trackShopEvent('generate_lead', () => {
+      const shop = productItem({
+        product,
+        priceOverride,
+        quantity,
+        type: listedTypes(product).find(
+          (t) => String(t.id) === String(selectedCategory),
+        ),
+        colour: selectedColour?.name,
+        size: [selectedSize, selectedFemaleSize].filter(Boolean).join(' + '),
+        now: priceNow,
+      });
+      return {
+        value: shop.price * shop.quantity,
+        lead_source: method,
+        items: [shop],
+      };
+    });
+
   // Search and share-preview data (utils/seo.js). Products without a
   // description of their own still get one, so Google doesn't pick a
   // random piece of the page.
@@ -921,6 +970,9 @@ const Product = ({ product }) => {
                 Admin accounts can&apos;t place orders.
               </p>
             )}
+
+            {/* Order by chat: WhatsApp / Messenger with the order typed in */}
+            <ChatToOrder order={chatOrder} onChat={trackChatOrder} />
 
             {/* size chart  */}
             {product.pscs[0].category.filename && (
