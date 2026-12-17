@@ -33,6 +33,8 @@ import { useAdminAccess } from '../../../../Contexts/AdminAccessContext';
 import { P } from '../../../../utils/adminAccess';
 import { getOrderStatus } from '../../../../utils/orderStatus';
 import {
+  linePricing,
+  orderDiscount,
   orderedLineTotal,
   orderedQty,
   orderSums,
@@ -240,7 +242,18 @@ const ShowOrderDetails = () => {
   const notFound = !isLoading && group.length === 0;
 
   const sums = orderSums(group, history);
-  const subtotal = sums.items;
+  // Discount on what is still on the order: (price before discount - price
+  // charged) x units left, for every line whose price before discount is
+  // known. Subtotal shows the price before discount, so
+  // subtotal - discount + delivery = total. Older orders' prices before
+  // discount are worked out from today's prices (derived, shown with ≈).
+  const { discount, derived: discountDerived } = orderDiscount(group, {
+    derive: true,
+  });
+  const subtotal = sums.items + discount;
+  const approx = discountDerived && discount > 0 ? '≈ ' : '';
+  const derivedNote =
+    "Worked out from today's price: this order was placed before the price before discount was saved.";
   const deliveryFee = sums.fee;
   const status = getOrderStatus(history);
   const customerName = customer?.name || history?.fullName;
@@ -343,6 +356,7 @@ const ShowOrderDetails = () => {
                     const productHref = `/products/details/${order.product?.productId}`;
                     const isCouples =
                       order.category?.category?.category?.name === 'Couples';
+                    const pricing = linePricing(order, { derive: true });
 
                     return (
                       <li
@@ -391,6 +405,11 @@ const ShowOrderDetails = () => {
                                 <Badge>Female size: {order.femaleSize}</Badge>
                               )}
                               <Badge>Qty: {order.Quantity}</Badge>
+                              {pricing?.percent > 0 && (
+                                <Badge tone="success">
+                                  {pricing.percent}% off
+                                </Badge>
+                              )}
                               {removedQty(order) > 0 && (
                                 <Badge tone="warning">
                                   {removedQty(order)} of {orderedQty(order)}{' '}
@@ -409,6 +428,23 @@ const ShowOrderDetails = () => {
                             <p className="font-semibold tabular-nums text-gray-900">
                               ৳{(order.totalPrice || 0).toLocaleString()}
                             </p>
+                            {pricing && (
+                              <p className="mt-0.5 text-xs tabular-nums text-gray-500">
+                                {pricing.regular && (
+                                  <>
+                                    <span
+                                      title={pricing.derived ? derivedNote : undefined}
+                                    >
+                                      {pricing.derived && '≈ '}
+                                      <span className="line-through">
+                                        ৳{pricing.regular.toLocaleString()}
+                                      </span>
+                                    </span>{' '}
+                                  </>
+                                )}
+                                ৳{pricing.unit.toLocaleString()} each
+                              </p>
+                            )}
                           </div>
                         </div>
                       </li>
@@ -462,10 +498,23 @@ const ShowOrderDetails = () => {
               <Section title="Summary" icon={<FiFileText />}>
                 <DetailList>
                   <DetailItem label="Subtotal">
-                    <span className="tabular-nums">
-                      ৳{subtotal.toLocaleString()}
+                    <span
+                      className="tabular-nums"
+                      title={approx ? derivedNote : undefined}
+                    >
+                      {approx}৳{subtotal.toLocaleString()}
                     </span>
                   </DetailItem>
+                  {discount > 0 && (
+                    <DetailItem label="Discount">
+                      <span
+                        className="tabular-nums text-emerald-700"
+                        title={approx ? derivedNote : undefined}
+                      >
+                        {approx}−৳{discount.toLocaleString()}
+                      </span>
+                    </DetailItem>
+                  )}
                   <DetailItem label="Delivery fee">
                     <span className="tabular-nums">
                       ৳{deliveryFee.toLocaleString()}
@@ -490,7 +539,7 @@ const ShowOrderDetails = () => {
                     Total
                   </span>
                   <span className="text-lg font-semibold tabular-nums text-gray-900">
-                    ৳{(subtotal + deliveryFee).toLocaleString()}
+                    ৳{(sums.items + deliveryFee).toLocaleString()}
                   </span>
                 </div>
               </Section>
