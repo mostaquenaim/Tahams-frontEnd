@@ -17,6 +17,8 @@ import { BsBoxSeam, BsCreditCard } from 'react-icons/bs';
 import { AuthContext } from '../../../Contexts/Auth/AuthProvider';
 import Head from 'next/head';
 import {
+  linePricing,
+  orderDiscount,
   orderedLineTotal,
   orderedQty,
   orderSums,
@@ -131,6 +133,11 @@ const OrderDetails = () => {
 
   const history = orderDetails[0]?.history;
   const sums = orderSums(orderDetails, history);
+  // Only prices saved at checkout, never worked out (see linePricing). The
+  // discount rows show only when every discounted item's price before
+  // discount is known, so the discount shown is never less than the real one.
+  const { discount, complete: discountComplete } = orderDiscount(orderDetails);
+  const showDiscount = discount > 0 && discountComplete;
   // Cancel before it ships (status 1-3), return once delivered (6); never on
   // an order already cancelled/returned or with nothing left on it.
   const statusId = history?.deliveryStatus?.id;
@@ -241,7 +248,9 @@ const OrderDetails = () => {
               </h2>
             </div>
             <div className="p-6 space-y-6">
-              {orderDetails.map((order, index) => (
+              {orderDetails.map((order, index) => {
+                const pricing = linePricing(order);
+                return (
                 <div
                   key={index}
                   className="flex flex-col sm:flex-row gap-4 pb-6 border-b border-gray-200 last:border-b-0 last:pb-0"
@@ -279,12 +288,38 @@ const OrderDetails = () => {
                       <p className="text-gray-600">
                         <span className="font-medium">Price:</span>{' '}
                         {orderedLineTotal(order) !== (order.totalPrice || 0) && (
-                          <span className="mr-1 text-gray-400 line-through">
-                            {orderedLineTotal(order)}
-                          </span>
+                          <>
+                            <span className="text-gray-400 line-through">
+                              {orderedLineTotal(order)}
+                            </span>{' '}
+                          </>
                         )}
                         {order.totalPrice} BDT
                       </p>
+                      {pricing && (
+                        <p className="text-gray-600">
+                          <span className="font-medium">Unit price:</span>{' '}
+                          {/* Real spaces between the prices, not only margins:
+                              copied or read aloud it must say "999 850 BDT",
+                              never "999850 BDT". */}
+                          {pricing.regular && (
+                            <>
+                              <span className="text-gray-400 line-through">
+                                {pricing.regular}
+                              </span>{' '}
+                            </>
+                          )}
+                          {pricing.unit} BDT
+                          {pricing.percent > 0 && (
+                            <>
+                              {' '}
+                              <span className="ml-1 inline-block rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+                              {pricing.percent}% off
+                              </span>
+                            </>
+                          )}
+                        </p>
+                      )}
                     </div>
                     {removedQty(order) > 0 && (
                       <p className="mt-2 inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">
@@ -294,7 +329,8 @@ const OrderDetails = () => {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -361,6 +397,18 @@ const OrderDetails = () => {
 
                 {/* Price Breakdown */}
                 <div className="space-y-2 pb-4 border-b border-gray-200">
+                  {showDiscount && (
+                    <>
+                      <div className="flex justify-between text-gray-600">
+                        <span>Price before discount:</span>
+                        <span>{sums.items + discount} BDT</span>
+                      </div>
+                      <div className="flex justify-between text-green-700">
+                        <span>Discount:</span>
+                        <span>−{discount} BDT</span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex justify-between text-gray-600">
                     <span>Subtotal:</span>
                     <span>{sums.items} BDT</span>
@@ -369,9 +417,11 @@ const OrderDetails = () => {
                     <span>Delivery Fee:</span>
                     <span>
                       {sums.droppedFee !== null && (
-                        <span className="mr-1 text-gray-400 line-through">
-                          {sums.droppedFee}
-                        </span>
+                        <>
+                          <span className="text-gray-400 line-through">
+                            {sums.droppedFee}
+                          </span>{' '}
+                        </>
                       )}
                       {sums.fee} BDT
                     </span>

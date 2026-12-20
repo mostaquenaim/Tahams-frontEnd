@@ -34,11 +34,17 @@ const pct = (base, percent) => (base * (Number(percent) || 0)) / 100;
 /** The discount percent that applies at `now` (0 = none). */
 export const discountOf = (product, now = serverNow()) => bestDiscount(product, now).percent;
 
+/** The formula itself, for a known base price, discount % and VAT %. */
+export const chargedUnitPrice = (base, discountPercent, vatPercent) =>
+  roundUp(base - pct(base, discountPercent) + pct(base, vatPercent));
+
 /** What one unit is charged, VAT included, in whole taka. */
-export const unitPrice = (product, priceOverride, now = serverNow()) => {
-  const base = basePrice(product, priceOverride);
-  return roundUp(base - pct(base, discountOf(product, now)) + pct(base, product?.vatPercentage));
-};
+export const unitPrice = (product, priceOverride, now = serverNow()) =>
+  chargedUnitPrice(
+    basePrice(product, priceOverride),
+    discountOf(product, now),
+    product?.vatPercentage,
+  );
 
 /**
  * The price to show for one unit: `now` is what is charged (VAT included),
