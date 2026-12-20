@@ -24,6 +24,9 @@ import {
 import VariantsEditor from '../../../../../components/Admin/VariantsEditor';
 import TagInput, { splitTags } from '../../../../../components/Admin/TagInput';
 import AgeBadgeField from '../../../../../components/Admin/AgeBadgeField';
+import DisplayPriorityField, {
+  displayPriorityError,
+} from '../../../../../components/Admin/DisplayPriorityField';
 import { useAgeBadgeSuggestion } from '../../../../../utils/storeLabels';
 import useConfirm from '../../../../../components/Admin/useConfirm';
 import {
@@ -81,6 +84,7 @@ const TEXT_FIELDS = [
   'sellingPrice',
   'description',
   'longDescription',
+  'displayPriority',
 ];
 
 const FIELD_ORDER = [
@@ -94,6 +98,7 @@ const FIELD_ORDER = [
   'sellingPrice',
   'description',
   'variants',
+  'displayPriority',
 ];
 
 // The saved discount window of a product record.
@@ -252,6 +257,8 @@ const EditProduct = ({ product: initialProduct }) => {
     checkNumber('discountPercentage', 'Discount', 100);
     checkNumber('buyingPrice', 'Buying price');
     checkNumber('sellingPrice', 'Selling price');
+    const priorityError = displayPriorityError(form.displayPriority);
+    if (priorityError) next.displayPriority = priorityError;
     if (!form.description.trim()) {
       next.description = 'Short description is required.';
     }
@@ -623,6 +630,14 @@ const EditProduct = ({ product: initialProduct }) => {
             <p className="text-sm text-gray-500">Loading...</p>
           </Section>
         )}
+
+        <Section title="Shop order">
+          <DisplayPriorityField
+            value={form.displayPriority}
+            onChange={(value) => setField('displayPriority', value)}
+            error={errors.displayPriority}
+          />
+        </Section>
 
         <Section title="Photo badge">
           <AgeBadgeField value={ageBadge} onChange={setAgeBadge} />

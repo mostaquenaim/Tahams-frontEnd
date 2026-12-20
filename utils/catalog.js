@@ -166,6 +166,15 @@ export const selectProducts = (listing, products) => {
   return [...byId.values()];
 };
 
+// The shop's "Featured" order on category and product type pages: in stock
+// first, then the admin's display priority (higher first), then newest.
+// Sorts the API's products, before toCardProduct drops these fields.
+export const byDisplayOrder = (a, b) =>
+  Number(b.ifStock === true) - Number(a.ifStock === true) ||
+  (Number(b.displayPriority) || 0) - (Number(a.displayPriority) || 0) ||
+  (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) ||
+  b.id - a.id;
+
 // Only what the product grid shows: keeps the page small and internal fields
 // (buying price, notes) out of the HTML.
 export const toCardProduct = (product) => ({

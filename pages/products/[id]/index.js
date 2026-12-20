@@ -3,7 +3,12 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import FetchProducts from '../../../components/Product/FetchProducts';
 import { apiGet } from '/utils/staticFetch';
-import { productTypeIdFromParam, productTypePath, toCardProduct } from '/utils/catalog';
+import {
+    byDisplayOrder,
+    productTypeIdFromParam,
+    productTypePath,
+    toCardProduct,
+} from '/utils/catalog';
 import { SITE_URL, metaDescription, uploadedImageUrl } from '/utils/seo';
 
 const DEFAULT_IMAGE = `${SITE_URL}/cover-photos/10percent.jpg`;
@@ -114,8 +119,7 @@ export async function getStaticProps({ params }) {
             throw new Error(`products of type ${id}: not a list`);
         }
 
-        // The API's own order (the shop's "Featured" order), as before.
-        const products = list.map(toCardProduct);
+        const products = [...list].sort(byDisplayOrder).map(toCardProduct);
         const series =
             list
                 .flatMap((product) => product.pscs || [])

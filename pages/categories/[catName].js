@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import { apiGet } from '/utils/staticFetch';
 import {
+  byDisplayOrder,
   resolveListing,
   selectProducts,
   slugify,
@@ -76,9 +77,8 @@ export async function getStaticProps({ params }) {
       (listing ? listing.names : [catName]).map(fetchByCategory),
     );
     const all = lists.flat();
-    // Sort the products by their names
     const products = (listing ? selectProducts(listing, all) : all).sort(
-      (a, b) => a.name.localeCompare(b.name),
+      byDisplayOrder,
     );
 
     return {

@@ -21,6 +21,9 @@ import {
 } from '../../../components/Admin';
 import VariantsEditor from '../../../components/Admin/VariantsEditor';
 import AgeBadgeField from '../../../components/Admin/AgeBadgeField';
+import DisplayPriorityField, {
+  displayPriorityError,
+} from '../../../components/Admin/DisplayPriorityField';
 import { useAgeBadgeSuggestion } from '../../../utils/storeLabels';
 import DiscountWindowFields from '../../../components/Admin/DiscountWindowFields';
 import { windowErrors, windowPayload } from '../../../utils/discount';
@@ -56,6 +59,7 @@ const INITIAL_FORM = {
   sellingPrice: '',
   description: '',
   longDescription: '',
+  displayPriority: '0',
 };
 
 const DEFAULT_TAGS = ['cloth'];
@@ -75,6 +79,7 @@ const FIELD_ORDER = [
   'description',
   'featured',
   'variants',
+  'displayPriority',
 ];
 
 // The product's own fields from a product record (for "Duplicate").
@@ -210,6 +215,8 @@ export default function AddProduct() {
     checkNumber('discountPercentage', 'Discount', 100);
     checkNumber('buyingPrice', 'Buying price');
     checkNumber('sellingPrice', 'Selling price');
+    const priorityError = displayPriorityError(form.displayPriority);
+    if (priorityError) next.displayPriority = priorityError;
 
     if (!form.description.trim()) {
       next.description = 'Short description is required.';
@@ -260,6 +267,7 @@ export default function AddProduct() {
       sellingPrice: String(sellingPrice),
       description: randomSentences(1),
       longDescription: randomSentences(3),
+      displayPriority: '0',
     });
     setTags(['cloth', 'dev']);
 
@@ -336,6 +344,7 @@ export default function AddProduct() {
     body.append('longDescription', form.longDescription.trim());
     body.append('variants', JSON.stringify(variantPayload(variants)));
     body.append('ageBadge', ageBadge);
+    body.append('displayPriority', form.displayPriority.trim());
     body.append('myfile', featured[0]);
 
     setSubmitting(true);
@@ -585,6 +594,14 @@ export default function AddProduct() {
           sellingPrice={form.sellingPrice}
           maxMb={MAX_IMAGE_MB}
         />
+
+        <Section title="Shop order">
+          <DisplayPriorityField
+            value={form.displayPriority}
+            onChange={(value) => setField('displayPriority', value)}
+            error={errors.displayPriority}
+          />
+        </Section>
 
         <Section title="Photo badge">
           <AgeBadgeField value={ageBadge} onChange={setAgeBadge} />
