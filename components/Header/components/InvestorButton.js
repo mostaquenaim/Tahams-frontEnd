@@ -1,9 +1,15 @@
 import Link from 'next/link';
 import { ArrowUpRight, TrendingUp } from 'lucide-react';
 
+<<<<<<< HEAD
 // Sourced from frontend/.env (`NEXT_PUBLIC_INVESTOR_URL` is exposed to
 // browser-rendered navigation components by Next.js).
 export const INVESTOR_URL = process.env.NEXT_PUBLIC_INVESTOR_URL;
+=======
+// Sourced from frontend/.env. The Next config makes this public URL available
+// to browser-rendered navigation components.
+export const INVESTOR_URL = process.env.INVESTOR_URL;
+>>>>>>> 69bae2315845f1aab2ba2a101f11fadf5a685d24
 
 // The arrow badge and the label share one hover state: hovering any part of
 // the pill (not just the text) moves the arrow out of the corner.
