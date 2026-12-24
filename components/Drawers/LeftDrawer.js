@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   X,
 } from 'lucide-react';
+import { InvestorDrawerButton } from '../Header/components/InvestorButton';
 
 const ROW_CLASS =
   'flex w-full min-h-[52px] items-center justify-between gap-3 px-5 py-3 text-left text-[15px] font-medium text-gray-900 transition-colors active:bg-gray-100 hover:bg-gray-50';
@@ -281,6 +282,7 @@ const LeftDrawer = ({
       <ul className="pt-2">
         <NavRow href="/">Home</NavRow>
       </ul>
+      <InvestorDrawerButton onClick={close} />
 
       <SectionLabel>Shop</SectionLabel>
       {isPending ? (
