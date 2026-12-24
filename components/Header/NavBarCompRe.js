@@ -17,6 +17,7 @@ import ListComponent from './components/ListComponent';
 import NavSearch from './components/NavSearch';
 import AccountMenu from './components/AccountMenu';
 import NavIconLink, { NAV_ICON_BTN_CLASS } from './components/NavIconLink';
+import { InvestorNavButton } from './components/InvestorButton';
 import PromoBannerCarousel from '../Swiper/PromotionalBanner';
 
 // Hooks
@@ -136,9 +137,8 @@ const NavBarCompRe = () => {
       <li>
         <Link
           href={href}
-          className={`relative inline-block py-1 transition-opacity hover:text-white hover:opacity-100 after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:bg-current after:transition-transform after:duration-300 hover:after:scale-x-100 ${
-            isActive ? 'opacity-100 after:scale-x-100' : 'opacity-90 after:scale-x-0'
-          }`}
+          className={`relative inline-block py-1 transition-opacity hover:text-white hover:opacity-100 after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-full after:origin-left after:bg-current after:transition-transform after:duration-300 hover:after:scale-x-100 ${isActive ? 'opacity-100 after:scale-x-100' : 'opacity-90 after:scale-x-0'
+            }`}
         >
           {children}
         </Link>
@@ -173,9 +173,8 @@ const NavBarCompRe = () => {
         className={
           searchBtn
             ? 'hidden'
-            : `hidden lg:block absolute top-0 z-20 left-0 right-0 bg-black text-white ${
-                megaSuppressed ? 'nav-mega-suppressed' : ''
-              }`
+            : `hidden lg:block absolute top-0 z-20 left-0 right-0 bg-black text-white ${megaSuppressed ? 'nav-mega-suppressed' : ''
+            }`
         }
       >
         <PromoBannerCarousel />
@@ -199,6 +198,7 @@ const NavBarCompRe = () => {
 
             {/* Actions */}
             <div className="flex items-center gap-1 justify-self-end">
+              <InvestorNavButton />
               <NavIconLink href="/WishList" label="Wishlist">
                 <Heart size={20} strokeWidth={1.75} />
               </NavIconLink>
