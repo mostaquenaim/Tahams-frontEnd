@@ -122,9 +122,9 @@ const NavBarCompRe = () => {
 
     return (
       <li
-        className={`hover:text-zinc-400 md:border-b-2 border-transparent hover:border-zinc-600 text-opacity-70 ${extraClass}`}
+        className={`hover:text-zinc-400 md:border-b-2 border-transparent hover:border-zinc-600 text-opacity-70  ${extraClass}`}
       >
-        <button onClick={onBtnClick}>{pageName}</button>
+        <button onClick={onBtnClick} className='text-left'>{pageName}</button>
         <hr className="nav-underline hidden hover:inline-block border-black duration-300 transition-width"></hr>
       </li>
     );

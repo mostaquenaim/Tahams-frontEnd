@@ -15,7 +15,7 @@ const FinalCart = ({ items, deliveryFee, droppedCount = 0 }) => {
   const total = subtotal + (hasFee ? deliveryFee : 0);
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm lg:sticky lg:top-44">
+    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
       <h2 className="text-lg font-semibold">Order summary</h2>
 
       {droppedCount > 0 && (

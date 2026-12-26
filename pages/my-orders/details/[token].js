@@ -162,7 +162,7 @@ const OrderDetails = () => {
   };
 
   const OrderInfo = () => (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-6xl mt-12 mx-auto">
       {router.query.placed && (
         <div className="mb-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <MdCheckCircle className="mt-0.5 text-2xl text-emerald-600 flex-shrink-0" />
@@ -170,16 +170,17 @@ const OrderDetails = () => {
             <h2 className="font-semibold text-emerald-900">
               {router.query.paid
                 ? 'Thank you! Your payment details were received.'
-                : 'Thank you! Your order is placed.'}
+                : 'Congratulations! Your order has been received successfully'}
             </h2>
             <p className="mt-0.5 text-sm text-emerald-800">
-              {router.query.paid
-                ? "We'll confirm your payment shortly and get your order ready."
-                : "We'll get it ready and keep you posted. Bookmark this page to track your order."}
+              <p className="mt-0.5 text-sm text-emerald-800">
+                {"We'll review and confirm your order during our office hours. If there are any stock availability issues, our team will contact you."}
+              </p>
             </p>
           </div>
         </div>
       )}
+
       {/* Header Card */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-2xl shadow-xl p-6 md:p-8 mb-6 text-white">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between">
@@ -204,14 +205,14 @@ const OrderDetails = () => {
             )}
           </div>
           {canRequest && (
-          <div className="relative">
-            <button
-              onClick={toggleOptions}
-              className="bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded-lg p-3 transition-all duration-200"
-            >
-              <MdMoreHoriz className="text-2xl" />
-            </button>
-            {showOptions && (
+            <div className="relative">
+              <button
+                onClick={toggleOptions}
+                className="bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded-lg p-3 transition-all duration-200"
+              >
+                <MdMoreHoriz className="text-2xl" />
+              </button>
+              {showOptions && (
                 <div className="absolute right-0 mt-2 bg-white rounded-lg shadow-xl overflow-hidden z-10 min-w-[200px]">
                   <button
                     onClick={handleCancellation}
@@ -231,7 +232,7 @@ const OrderDetails = () => {
                   </button>
                 </div>
               )}
-          </div>
+            </div>
           )}
         </div>
       </div>
@@ -251,84 +252,84 @@ const OrderDetails = () => {
               {orderDetails.map((order, index) => {
                 const pricing = linePricing(order);
                 return (
-                <div
-                  key={index}
-                  className="flex flex-col sm:flex-row gap-4 pb-6 border-b border-gray-200 last:border-b-0 last:pb-0"
-                >
-                  <div className="flex-shrink-0">
-                    <img
-                      src={`${process.env.NEXT_PUBLIC_API}/admin/getimage/${order.product.filename}`}
-                      alt={order.product.name}
-                      className="w-full sm:w-32 h-32 object-cover rounded-xl shadow-md"
-                    />
-                  </div>
-                  <div className="flex-grow">
-                    <h3 className="text-lg font-semibold text-gray-800 mb-2">
-                      {order.product.name}
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <p className="text-gray-600">
-                        <span className="font-medium">Category:</span>{' '}
-                        {order.category.category.category.name}
-                      </p>
-                      {order.colorName && (
+                  <div
+                    key={index}
+                    className="flex flex-col sm:flex-row gap-4 pb-6 border-b border-gray-200 last:border-b-0 last:pb-0"
+                  >
+                    <div className="flex-shrink-0">
+                      <img
+                        src={`${process.env.NEXT_PUBLIC_API}/admin/getimage/${order.product.filename}`}
+                        alt={order.product.name}
+                        className="w-full sm:w-32 h-32 object-cover rounded-xl shadow-md"
+                      />
+                    </div>
+                    <div className="flex-grow">
+                      <h3 className="text-lg font-semibold text-gray-800 mb-2">
+                        {order.product.name}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
                         <p className="text-gray-600">
-                          <span className="font-medium">Colour:</span>{' '}
-                          {order.colorName}
+                          <span className="font-medium">Category:</span>{' '}
+                          {order.category.category.category.name}
                         </p>
-                      )}
-                      <p className="text-gray-600">
-                        <span className="font-medium">Size:</span>{' '}
-                        {order.size || 'N/A'}
-                      </p>
-                      <p className="text-gray-600">
-                        <span className="font-medium">Quantity:</span>{' '}
-                        {order.Quantity}
-                      </p>
-                      <p className="text-gray-600">
-                        <span className="font-medium">Price:</span>{' '}
-                        {orderedLineTotal(order) !== (order.totalPrice || 0) && (
-                          <>
-                            <span className="text-gray-400 line-through">
-                              {orderedLineTotal(order)}
-                            </span>{' '}
-                          </>
+                        {order.colorName && (
+                          <p className="text-gray-600">
+                            <span className="font-medium">Colour:</span>{' '}
+                            {order.colorName}
+                          </p>
                         )}
-                        {order.totalPrice} BDT
-                      </p>
-                      {pricing && (
                         <p className="text-gray-600">
-                          <span className="font-medium">Unit price:</span>{' '}
-                          {/* Real spaces between the prices, not only margins:
-                              copied or read aloud it must say "999 850 BDT",
-                              never "999850 BDT". */}
-                          {pricing.regular && (
+                          <span className="font-medium">Size:</span>{' '}
+                          {order.size || 'N/A'}
+                        </p>
+                        <p className="text-gray-600">
+                          <span className="font-medium">Quantity:</span>{' '}
+                          {order.Quantity}
+                        </p>
+                        <p className="text-gray-600">
+                          <span className="font-medium">Price:</span>{' '}
+                          {orderedLineTotal(order) !== (order.totalPrice || 0) && (
                             <>
                               <span className="text-gray-400 line-through">
-                                {pricing.regular}
+                                {orderedLineTotal(order)}
                               </span>{' '}
                             </>
                           )}
-                          {pricing.unit} BDT
-                          {pricing.percent > 0 && (
-                            <>
-                              {' '}
-                              <span className="ml-1 inline-block rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
-                              {pricing.percent}% off
-                              </span>
-                            </>
-                          )}
+                          {order.totalPrice} BDT
+                        </p>
+                        {pricing && (
+                          <p className="text-gray-600">
+                            <span className="font-medium">Unit price:</span>{' '}
+                            {/* Real spaces between the prices, not only margins:
+                              copied or read aloud it must say "999 850 BDT",
+                              never "999850 BDT". */}
+                            {pricing.regular && (
+                              <>
+                                <span className="text-gray-400 line-through">
+                                  {pricing.regular}
+                                </span>{' '}
+                              </>
+                            )}
+                            {pricing.unit} BDT
+                            {pricing.percent > 0 && (
+                              <>
+                                {' '}
+                                <span className="ml-1 inline-block rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+                                  {pricing.percent}% off
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        )}
+                      </div>
+                      {removedQty(order) > 0 && (
+                        <p className="mt-2 inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">
+                          {removedQty(order)} of {orderedQty(order)}{' '}
+                          {removedWord(history)}
                         </p>
                       )}
                     </div>
-                    {removedQty(order) > 0 && (
-                      <p className="mt-2 inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">
-                        {removedQty(order)} of {orderedQty(order)}{' '}
-                        {removedWord(history)}
-                      </p>
-                    )}
                   </div>
-                </div>
                 );
               })}
             </div>
