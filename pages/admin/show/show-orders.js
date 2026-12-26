@@ -20,14 +20,18 @@ import {
   FiX,
 } from 'react-icons/fi';
 import { AuthContext } from '../../../Contexts/Auth/AuthProvider';
-import useAxiosPublic from '../../../Hooks/useAxiosPublic';
 import useAxiosSecure from '../../../Hooks/useAxiosSecure';
 import useGroupOrders from '../../../Hooks/useGroupOrders';
+import usePathaoRatings, {
+  PATHAO_RATINGS_KEY,
+} from '../../../Hooks/usePathaoRatings';
 import useAdminBadgeCounts, {
   refreshAdminBadges,
 } from '../../../Hooks/useAdminBadgeCounts';
+import toast from 'react-hot-toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getOrderStatus } from '../../../utils/orderStatus';
+import { getPathaoRating } from '../../../utils/pathaoRating';
 import { fetchRegionsData } from '../../../utils/regions';
 import { isBuildPhase } from '../../../utils/staticFetch';
 import CustomizationRequestsPanel from '../../../components/Show/CustomizationRequestsPanel';
@@ -72,6 +76,7 @@ const COLUMNS = [
   { key: 'id', label: 'Order' },
   { key: 'customer', label: 'Customer' },
   { key: 'phone', label: 'Phone' },
+  { key: 'pathao', label: 'Pathao rating' },
   { key: 'products', label: 'Products' },
   { key: 'price', label: 'Total' },
   { key: 'payment', label: 'Payment' },
@@ -124,6 +129,13 @@ const formatDate = (value) =>
     day: 'numeric',
   });
 
+// Spreadsheets read a bare "3/4" as a date, hence "of"
+const getPathaoExport = (saved) => {
+  if (!saved) return 'Not checked';
+  const { label, counts } = getPathaoRating(saved);
+  return counts ? `${label} (${counts.replace('/', ' of ')})` : label;
+};
+
 const NOTE_POPOVER_WIDTH = 288;
 
 // Checkout seeds adminNote with 'Order created.' (plus the customer's own note,
@@ -161,7 +173,6 @@ const PAGE_TABS = [
 const OrdersPanel = ({ data, tabs, active }) => {
   const { loading } = useContext(AuthContext);
   const router = useRouter();
-  const axiosPublic = useAxiosPublic();
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
   const { can } = useAdminAccess();
@@ -192,8 +203,8 @@ const OrdersPanel = ({ data, tabs, active }) => {
   const [hideCancelled, setHideCancelled] = useState(false);
   const [page, setPage] = useState(1);
 
-  const [fraudCheck, setFraudCheck] = useState(null);
-  const [fraudLoadId, setFraudLoadId] = useState(null);
+  const [deliveryHistory, setDeliveryHistory] = useState(null);
+  const [historyLoadId, setHistoryLoadId] = useState(null);
   const [checkingId, setCheckingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
 
@@ -202,6 +213,7 @@ const OrdersPanel = ({ data, tabs, active }) => {
     id: true,
     customer: true,
     phone: true,
+    pathao: true,
     price: true,
     products: true,
     payment: true,
@@ -365,6 +377,11 @@ const OrdersPanel = ({ data, tabs, active }) => {
     return sortableOrders;
   }, [sortedGroupedOrdersArray, sortConfig]);
 
+  const { ratings: pathaoRatings, isLoaded: ratingsLoaded } = usePathaoRatings(
+    sortedOrders.map((group) => group.history.id),
+    !loading && columnConfig.pathao,
+  );
+
   const visibleColumns = COLUMNS.filter((column) => columnConfig[column.key]);
 
   const toggleColumn = (key) =>
@@ -401,6 +418,10 @@ const OrdersPanel = ({ data, tabs, active }) => {
 
       ...(columnConfig.phone && {
         Phone: String(order.history?.phone_no || ''),
+      }),
+
+      ...(columnConfig.pathao && {
+        'Pathao rating': getPathaoExport(pathaoRatings[order.history.id]),
       }),
 
       ...(columnConfig.products && {
@@ -471,21 +492,32 @@ const OrdersPanel = ({ data, tabs, active }) => {
     router.push('/admin/add/add-pathao-order');
   };
 
-  const showCustomerHistory = async (group) => {
+  // Asks Pathao now. The backend saves the answer, which then fills the
+  // rating column for every order with this number.
+  const showCustomerHistory = async (group, { openWindow = true } = {}) => {
     const phone = group.history?.phone_no;
     if (!phone) return;
     try {
-      setFraudLoadId(group.history.id);
-      const res = await axiosPublic.post('admin/fraud-check', { phone });
-      setFraudCheck({
-        ...res.data.overall,
+      setHistoryLoadId(group.history.id);
+      const res = await axiosSecure.post('/admin/customer-delivery-history', {
         phone,
-        name: getCustomerName(group),
       });
+      queryClient.invalidateQueries({ queryKey: [PATHAO_RATINGS_KEY] });
+      if (openWindow) {
+        setDeliveryHistory({
+          ...res.data,
+          phone,
+          name: getCustomerName(group),
+        });
+      }
     } catch (error) {
-      console.error('❌ Error fetching customer history:', error.message);
+      toast.error(
+        error.response?.data?.message ||
+          'Could not load the delivery history. Try again.',
+        { id: 'delivery-history' },
+      );
     } finally {
-      setFraudLoadId(null);
+      setHistoryLoadId(null);
     }
   };
 
@@ -570,6 +602,46 @@ const OrdersPanel = ({ data, tabs, active }) => {
             )}
           </Td>
         );
+
+      case 'pathao': {
+        const saved = pathaoRatings[history.id];
+        if (saved) {
+          const { label, tone, counts } = getPathaoRating(saved);
+          return (
+            <Td key={key} nowrap>
+              <span
+                className="flex items-center gap-1.5"
+                title={`${
+                  counts ? `${counts} deliveries successful. ` : ''
+                }Checked ${formatDate(saved.checkedAt)}. A number is asked again after 24 hours.`}
+              >
+                <Badge tone={tone}>{label}</Badge>
+                {counts && (
+                  <span className="text-xs tabular-nums text-gray-500">
+                    {counts}
+                  </span>
+                )}
+              </span>
+            </Td>
+          );
+        }
+        return (
+          <Td key={key} nowrap onClick={(e) => e.stopPropagation()}>
+            {ratingsLoaded && history?.phone_no ? (
+              <Button
+                size="sm"
+                loading={historyLoadId === history.id}
+                onClick={() => showCustomerHistory(group, { openWindow: false })}
+                title="Get this number's rating from Pathao"
+              >
+                Check
+              </Button>
+            ) : (
+              <span className="text-gray-400">—</span>
+            )}
+          </Td>
+        );
+      }
 
       case 'products':
         return (
@@ -688,10 +760,10 @@ const OrdersPanel = ({ data, tabs, active }) => {
               <Button
                 size="sm"
                 icon={<FiClock />}
-                loading={fraudLoadId === history.id}
+                loading={historyLoadId === history.id}
                 disabled={!history?.phone_no}
                 onClick={() => showCustomerHistory(group)}
-                title="Delivery history for this phone number"
+                title="Pathao delivery history for this phone number"
               >
                 History
               </Button>
@@ -730,7 +802,7 @@ const OrdersPanel = ({ data, tabs, active }) => {
     openNoteId !== null &&
     sortedOrders.find((group) => group.history.id === openNoteId);
   const openNoteText = openNoteGroup?.history?.adminNote;
-  const successRatio = Number(fraudCheck?.success_ratio) || 0;
+  const successRatio = Number(deliveryHistory?.successRatio) || 0;
 
   return (
     <>
@@ -925,33 +997,54 @@ const OrdersPanel = ({ data, tabs, active }) => {
       )}
 
       <Modal
-        open={Boolean(fraudCheck)}
-        onClose={() => setFraudCheck(null)}
-        title="Customer delivery history"
+        open={Boolean(deliveryHistory)}
+        onClose={() => setDeliveryHistory(null)}
+        title="Pathao delivery history"
         description={
-          fraudCheck &&
-          [fraudCheck.name, fraudCheck.phone].filter(Boolean).join(' · ')
+          deliveryHistory &&
+          [deliveryHistory.name, deliveryHistory.phone]
+            .filter(Boolean)
+            .join(' · ')
         }
         size="lg"
-        footer={<Button onClick={() => setFraudCheck(null)}>Close</Button>}
+        footer={<Button onClick={() => setDeliveryHistory(null)}>Close</Button>}
       >
-        {fraudCheck && (
+        {deliveryHistory?.checkedAt && (
+          <p className="mb-3 text-xs text-gray-500">
+            Checked {new Date(deliveryHistory.checkedAt).toLocaleString('en-GB')}.
+            A number is asked again after 24 hours.
+          </p>
+        )}
+        {deliveryHistory && !deliveryHistory.found && (
+          <p className="text-sm text-gray-600">
+            Pathao has no delivery record for this number.
+          </p>
+        )}
+        {deliveryHistory?.rating && (
+          <p className="mb-3 text-sm text-gray-600">
+            Pathao rating:{' '}
+            <span className="font-semibold text-gray-900">
+              {getPathaoRating(deliveryHistory).label}
+            </span>
+          </p>
+        )}
+        {deliveryHistory?.total > 0 && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: 'Total orders', value: fraudCheck.total },
+              { label: 'Total deliveries', value: deliveryHistory.total },
               {
                 label: 'Delivered',
-                value: fraudCheck.delivered,
+                value: deliveryHistory.delivered,
                 className: 'text-emerald-600',
               },
               {
-                label: 'Returned',
-                value: fraudCheck.returned,
+                label: 'Not delivered',
+                value: deliveryHistory.notDelivered,
                 className: 'text-red-600',
               },
               {
                 label: 'Success ratio',
-                value: `${fraudCheck.success_ratio}%`,
+                value: `${deliveryHistory.successRatio}%`,
                 className:
                   successRatio >= 80
                     ? 'text-emerald-600'
