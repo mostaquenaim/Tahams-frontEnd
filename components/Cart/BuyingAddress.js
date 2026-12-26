@@ -116,6 +116,7 @@ const BuyingAddress = ({
   regions = [],
   items,
   onDeliveryFeeChange,
+  onOutsideDhakaChange,
   deliveryFeeFor,
   onPricesChanged,
 }) => {
@@ -234,6 +235,17 @@ const BuyingAddress = ({
   useEffect(() => {
     onDeliveryFeeChange(computedFee);
   }, [computedFee, onDeliveryFeeChange]);
+
+  const isOutsideDhaka =
+    !isPickup &&
+    Boolean(region) &&
+    (region !== 'Dhaka' ||
+      cityGroups.outside.includes(city) ||
+      computedFee === 150);
+
+  useEffect(() => {
+    onOutsideDhakaChange?.(isOutsideDhaka);
+  }, [isOutsideDhaka, onOutsideDhakaChange]);
 
   const setField = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }));

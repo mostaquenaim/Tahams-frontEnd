@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
-import { FiArrowLeft } from 'react-icons/fi';
+import { FiArrowLeft, FiInfo } from 'react-icons/fi';
 import BuyingAddress from '../../components/Cart/BuyingAddress';
 import FinalCart from '../../components/Cart/FinalCart';
 import { AuthContext } from '../../Contexts/Auth/AuthProvider';
@@ -23,6 +23,12 @@ const readSelectedItems = () => {
   }
 };
 
+const isPrintedProduct = (item) => {
+  const name = item?.ProductName || item?.product?.name || '';
+  const words = name.trim().split(/\s+/);
+  return words.includes('Printed') || words.includes('printed');
+};
+
 const BuyNow = ({ regions }) => {
   const router = useRouter();
   const axiosPublic = useAxiosPublic();
@@ -33,6 +39,7 @@ const BuyNow = ({ regions }) => {
   const [droppedCount, setDroppedCount] = useState(0);
   // null until the customer has picked a delivery area.
   const [deliveryFee, setDeliveryFee] = useState(null);
+  const [isOutsideDhaka, setIsOutsideDhaka] = useState(false);
   // Bumped when checkout says prices changed: loads the items again (the
   // form stays as filled in).
   const [reloadKey, setReloadKey] = useState(0);
@@ -127,16 +134,38 @@ const BuyNow = ({ regions }) => {
                   items={items}
                   deliveryFee={deliveryFee}
                   onDeliveryFeeChange={setDeliveryFee}
+                  onOutsideDhakaChange={setIsOutsideDhaka}
                   deliveryFeeFor={deliveryFeeFor}
                   onPricesChanged={() => setReloadKey((k) => k + 1)}
                 />
               </div>
-              <div className="order-1 min-w-0 lg:order-2 lg:col-span-2">
+              <div className="order-1 min-w-0 lg:sticky lg:top-44 lg:order-2 lg:col-span-2">
                 <FinalCart
                   items={items}
                   deliveryFee={deliveryFee}
                   droppedCount={droppedCount}
                 />
+
+                {(() => {
+                  const hasPrinted = items.some(isPrintedProduct);
+                  const advanceMessage = hasPrinted
+                    ? 'To confirm your printed product order, you need to pay 50% in advance. We will confirm  your payment during office hours.'
+                    : isOutsideDhaka
+                      ? 'An advance payment of ৳150 is required for delivery outside Dhaka. Your order payment will be confirmed during office hours.'
+                      : null;
+
+                  if (!advanceMessage) return null;
+
+                  return (
+                    <div
+                      role="status"
+                      className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900 shadow-sm"
+                    >
+                      <FiInfo className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                      <p>{advanceMessage}</p>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
